@@ -1,0 +1,14 @@
+node_modules/
+apps/*/node_modules/
+packages/*/node_modules/
+apps/*/dist/
+.env
+.env.*
+!.env.example
+.git
+.gitignore
+.DS_Store
+*.log
+npm-debug.log*
+pnpm-debug.log*
+supabase/.temp/

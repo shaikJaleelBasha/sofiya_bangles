@@ -1,0 +1,27 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: runner
+    container_name: sofiya-bangles-api-staging
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: staging
+      LOG_PRETTY: "false"
+      LOG_LEVEL: info
+      LOG_DB_ENABLED: "true"
+      OTEL_ENABLED: "true"
+    ports:
+      - "${ALLOWED_HOST_IP:-127.0.0.1}:${API_PORT:-5000}:5000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    init: true
+    stop_grace_period: 15s
+    logging:
+      driver: json-file
+      options:
+        max-size: "25m"
+        max-file: "5"
+    restart: unless-stopped

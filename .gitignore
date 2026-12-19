@@ -1,0 +1,39 @@
+# Dependencies
+node_modules/
+apps/*/node_modules/
+packages/*/node_modules/
+
+# Build outputs
+dist/
+apps/*/dist/
+apps/*/.next/
+out/
+build/
+coverage/
+*.tsbuildinfo
+
+# Environment & Secrets (keep templates)
+.env
+.env.*
+!.env.example
+apps/*/.env
+apps/*/.env.*
+!apps/*/.env.example
+secrets/
+*.pem
+*.key
+*.p12
+*.jks
+
+# Supabase local state (handled by supabase/.gitignore as well)
+supabase/.temp/
+supabase/.branches/
+
+# OS & Logs
+.DS_Store
+*.log
+*.tmp
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+yarn-error.log*
