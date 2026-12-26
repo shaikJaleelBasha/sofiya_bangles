@@ -6,6 +6,7 @@ import {
   loggingService,
   NotFoundError,
 } from '../../logging/index.js';
+import { isAdminRole } from '../auth/auth.constants.js';
 
 export interface CreateProductInput {
   store_id: string;
@@ -62,7 +63,7 @@ export class ProductsService {
     const supabase = getSupabaseAdminClient();
 
     if (supabase) {
-      if (actorRole !== 'admin') {
+      if (!isAdminRole(actorRole)) {
         await this.assertProductStoreAccess(supabase, productId, actorId, actorRole, allowedStoreIds);
       }
 
@@ -97,7 +98,7 @@ export class ProductsService {
     const supabase = getSupabaseAdminClient();
 
     if (supabase) {
-      if (actorRole !== 'admin') {
+      if (!isAdminRole(actorRole)) {
         await this.assertProductStoreAccess(supabase, productId, actorId, actorRole, allowedStoreIds);
       }
 

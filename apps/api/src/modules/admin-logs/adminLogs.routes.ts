@@ -49,8 +49,8 @@ function handleQueryError(err: unknown): never {
 
 export const adminLogsRouter: Router = Router();
 
-// Strictly restrict internal observability endpoints to authenticated admins
-adminLogsRouter.use(requireAuth, requireRole('admin'));
+// Strictly restrict internal observability endpoints to authenticated admins/super-admins
+adminLogsRouter.use(requireAuth, requireRole('ADMIN', 'SUPER_ADMIN'));
 
 adminLogsRouter.get('/', async (req: Request, res: Response) => {
   const filters = appLogsQuerySchema.parse(req.query);

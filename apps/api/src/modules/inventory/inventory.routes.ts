@@ -98,7 +98,7 @@ export const inventoryRouter: Router = Router();
 inventoryRouter.post(
   '/adjustments',
   requireAuth,
-  requireRole('admin', 'seller'),
+  requireRole('ADMIN', 'SUPER_ADMIN', 'SELLER'),
   verifyStoreAccess,
   async (req: Request, res: Response) => {
     const body = adjustStockSchema.parse(req.body);

@@ -85,6 +85,18 @@ export class ConflictError extends AppError {
   }
 }
 
+export class TooManyRequestsError extends AppError {
+  constructor(message = 'Too many requests', code = 'TOO_MANY_REQUESTS', details?: Record<string, unknown>, moduleContext = 'Security') {
+    super({
+      message,
+      statusCode: 429,
+      code,
+      details,
+      moduleContext,
+    });
+  }
+}
+
 export class DatabaseError extends AppError {
   constructor(message = 'Database operation failed', cause?: unknown, moduleContext = 'Database') {
     super({

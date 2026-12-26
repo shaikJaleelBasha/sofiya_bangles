@@ -1,4 +1,5 @@
 import { metrics, trace, type Counter, type Histogram } from '@opentelemetry/api';
+import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http';
 import { ExpressInstrumentation } from '@opentelemetry/instrumentation-express';
 import { HttpInstrumentation } from '@opentelemetry/instrumentation-http';
 import { PgInstrumentation } from '@opentelemetry/instrumentation-pg';
@@ -17,6 +18,14 @@ interface TelemetryInstruments {
   requestDurationHistogram: Histogram;
   requestErrorCounter: Counter;
   dbLogFailureCounter: Counter;
+  authLoginTotal: Counter;
+  authLoginFailureTotal: Counter;
+  authSignupTotal: Counter;
+  authTokenRefreshTotal: Counter;
+  authTokenValidationFailureTotal: Counter;
+  authAuthorizationFailureTotal: Counter;
+  authRequestDuration: Histogram;
+  authDbOperationDurationMs: Histogram;
 }
 
 let cachedInstruments: TelemetryInstruments | null = null;
@@ -38,6 +47,32 @@ export function getTelemetryInstruments(): TelemetryInstruments {
     }),
     dbLogFailureCounter: meter.createCounter('logging.db.persistence.failures', {
       description: 'Total count of failed database log batch persistence attempts',
+    }),
+    authLoginTotal: meter.createCounter('auth_login_total', {
+      description: 'Total number of authentication login attempts',
+    }),
+    authLoginFailureTotal: meter.createCounter('auth_login_failure_total', {
+      description: 'Total number of failed authentication login attempts',
+    }),
+    authSignupTotal: meter.createCounter('auth_signup_total', {
+      description: 'Total number of user signup requests by role and outcome',
+    }),
+    authTokenRefreshTotal: meter.createCounter('auth_token_refresh_total', {
+      description: 'Total number of opaque refresh token rotation attempts',
+    }),
+    authTokenValidationFailureTotal: meter.createCounter('auth_token_validation_failure_total', {
+      description: 'Total number of opaque access token validation failures',
+    }),
+    authAuthorizationFailureTotal: meter.createCounter('auth_authorization_failure_total', {
+      description: 'Total number of RBAC/permission/ownership authorization failures',
+    }),
+    authRequestDuration: meter.createHistogram('auth_request_duration', {
+      description: 'Duration of authentication and authorization operations in milliseconds',
+      unit: 'ms',
+    }),
+    authDbOperationDurationMs: meter.createHistogram('auth_db_operation_duration_ms', {
+      description: 'Duration of authentication database operations in milliseconds',
+      unit: 'ms',
     }),
   };
 
@@ -80,6 +115,14 @@ export function initTelemetry(): NodeSDK | null {
   const instrumentations = [
     new HttpInstrumentation({
       ignoreIncomingRequestHook: (req) => req.url === '/api/v1/health' || req.url === '/health',
+      // Never capture sensitive headers (Authorization, Cookie, CSRF, bootstrap secrets) in spans
+      requestHook: (span) => {
+        span.setAttribute('http.request.headers.redacted', true);
+      },
+      headersToSpanAttributes: {
+        client: { requestHeaders: [], responseHeaders: [] },
+        server: { requestHeaders: [], responseHeaders: [] },
+      },
     }),
     new ExpressInstrumentation(),
     new PgInstrumentation({
@@ -87,9 +130,17 @@ export function initTelemetry(): NodeSDK | null {
     }),
   ];
 
+  const otlpEndpoint = env.OTEL_EXPORTER_OTLP_ENDPOINT?.trim().replace(/\/+$/, '');
+  const traceExporter = otlpEndpoint
+    ? new OTLPTraceExporter({
+        url: otlpEndpoint.endsWith('/v1/traces') ? otlpEndpoint : `${otlpEndpoint}/v1/traces`,
+      })
+    : undefined;
+
   sdkInstance = new NodeSDK({
     resource,
     instrumentations,
+    ...(traceExporter ? { traceExporter } : {}),
   });
 
   sdkInstance.start();

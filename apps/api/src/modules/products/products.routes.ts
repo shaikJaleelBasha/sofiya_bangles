@@ -23,7 +23,7 @@ export const productsRouter: Router = Router();
 productsRouter.post(
   '/',
   requireAuth,
-  requireRole('admin', 'seller'),
+  requireRole('ADMIN', 'SUPER_ADMIN', 'SELLER'),
   verifyStoreAccess,
   async (req: Request, res: Response) => {
     const body = createProductSchema.parse(req.body);
@@ -35,7 +35,7 @@ productsRouter.post(
 productsRouter.patch(
   '/:id',
   requireAuth,
-  requireRole('admin', 'seller'),
+  requireRole('ADMIN', 'SUPER_ADMIN', 'SELLER'),
   async (req: Request, res: Response) => {
     const { id } = idParamSchema.parse(req.params);
     const body = updateProductSchema.parse(req.body);
@@ -53,7 +53,7 @@ productsRouter.patch(
 productsRouter.delete(
   '/:id',
   requireAuth,
-  requireRole('admin', 'seller'),
+  requireRole('ADMIN', 'SUPER_ADMIN', 'SELLER'),
   async (req: Request, res: Response) => {
     const { id } = idParamSchema.parse(req.params);
     const result = await productsService.deleteProduct(

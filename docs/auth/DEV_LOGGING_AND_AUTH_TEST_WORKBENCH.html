@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dev Logging &amp; Auth/RBAC/ABAC Test Workbench — Sofiya Bangles</title>
+  <style>
+    :root {
+      --primary: #4F46E5;
+      --secondary: #7C3AED;
+      --accent: #06B6D4;
+      --success: #10B981;
+      --warning: #F59E0B;
+      --danger: #EF4444;
+      --bg: #F8FAFC;
+      --card: #FFFFFF;
+      --text: #1E293B;
+      --muted: #64748B;
+      --border: #E2E8F0;
+      --code-bg: #0F172A;
+      --code-text: #E2E8F0;
+      --shadow: 0 6px 24px rgba(15,23,42,.08);
+    }
+    [data-theme="dark"] {
+      --bg: #0F172A;
+      --card: #162033;
+      --text: #F1F5F9;
+      --muted: #94A3B8;
+      --border: #2A3A55;
+      --code-bg: #080E1A;
+      --code-text: #E2E8F0;
+      --shadow: 0 8px 28px rgba(0,0,0,.4);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .header {
+      background: linear-gradient(135deg, #312E81 0%, #4F46E5 40%, #7C3AED 75%, #0891B2 100%);
+      color: #FFF;
+      padding: 26px 28px 22px;
+      box-shadow: var(--shadow);
+    }
+    .header-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; max-width: 1380px; margin: 0 auto; }
+    .header h1 { margin: 0; font-size: 1.6rem; font-weight: 850; letter-spacing: -0.02em; }
+    .header p { margin: 6px 0 0; font-size: 0.9rem; opacity: 0.9; }
+    .container { max-width: 1380px; margin: 20px auto 60px; padding: 0 20px; }
+    .bar {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-bottom: 18px;
+      box-shadow: var(--shadow);
+    }
+    .bar label { font-size: 0.78rem; font-weight: 700; color: var(--muted); display: flex; flex-direction: column; gap: 4px; }
+    .bar input {
+      padding: 7px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 0.8rem;
+      min-width: 240px;
+    }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+    .tab {
+      padding: 9px 16px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      font-weight: 700;
+      font-size: 0.84rem;
+      cursor: pointer;
+    }
+    .tab.active {
+      background: linear-gradient(135deg, var(--primary), var(--secondary));
+      border-color: transparent;
+      color: #FFF;
+    }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 16px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      box-shadow: 0 2px 10px rgba(15,23,42,.04);
+      margin-bottom: 16px;
+    }
+    .card h3 { margin: 0 0 8px; font-size: 1rem; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .card p { margin: 4px 0 10px; font-size: 0.84rem; color: var(--muted); }
+    .btn {
+      padding: 7px 13px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      font-weight: 700;
+      font-size: 0.78rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn:hover { border-color: var(--primary); color: var(--primary); }
+    .btn-primary { background: var(--primary); color: #FFF; border-color: transparent; }
+    .btn-primary:hover { background: #4338CA; color: #FFF; }
+    .btn-danger { background: var(--danger); color: #FFF; border-color: transparent; }
+    .btn-success { background: var(--success); color: #FFF; border-color: transparent; }
+    .btn-warn { background: var(--warning); color: #FFF; border-color: transparent; }
+    .level-pill {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: #FFF;
+      font-family: ui-monospace, Consolas, monospace;
+    }
+    .lv-TRACE { background: #64748B; }
+    .lv-DEBUG { background: #06B6D4; }
+    .lv-INFO { background: #10B981; }
+    .lv-WARN { background: #F59E0B; }
+    .lv-ERROR { background: #EF4444; }
+    .lv-FATAL { background: #7F1D1D; }
+    .method {
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: #FFF;
+      padding: 2px 7px;
+      border-radius: 6px;
+    }
+    .m-GET { background: #0EA5E9; }
+    .m-POST { background: #10B981; }
+    .m-PATCH { background: #F59E0B; }
+    .m-DELETE { background: #EF4444; }
+    .status-badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 800;
+      font-family: ui-monospace, Consolas, monospace;
+    }
+    .s-2xx { background: rgba(16,185,129,.16); color: #059669; }
+    .s-4xx { background: rgba(245,158,11,.18); color: #B45309; }
+    .s-5xx { background: rgba(239,68,68,.16); color: #DC2626; }
+    .s-err { background: rgba(239,68,68,.16); color: #DC2626; }
+    .kv-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px; }
+    .kv-item {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 0.74rem;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .kv-item b { display: block; color: var(--muted); font-size: 0.66rem; text-transform: uppercase; }
+    pre {
+      background: var(--code-bg);
+      color: var(--code-text);
+      padding: 13px 15px;
+      border-radius: 10px;
+      font-size: 0.78rem;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 360px;
+      margin: 8px 0 0;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+    th { background: rgba(79,70,229,.08); font-weight: 750; }
+    code { font-family: ui-monospace, Consolas, monospace; font-size: 0.8em; background: rgba(79,70,229,.1); color: var(--primary); padding: 1px 5px; border-radius: 4px; }
+    [data-theme="dark"] code { background: rgba(124,58,237,.25); color: #C4B5FD; }
+    .row-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .callout {
+      border-left: 4px solid var(--warning);
+      background: rgba(245,158,11,.1);
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 0.84rem;
+      margin-bottom: 16px;
+    }
+    .output-sticky {
+      background: var(--card);
+      border: 2px solid var(--primary);
+      border-radius: 14px;
+      padding: 14px 18px;
+      margin-bottom: 18px;
+    }
+    .output-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 0.86rem; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <div class="header-top">
+      <div>
+        <h1>🧪 Dev Logging &amp; Auth / RBAC / ABAC Test Workbench</h1>
+        <p>Interactive live API runner, all 6 Pino log levels reference, expected HTTP status codes, TOTP MFA, Magic-Link Admin onboarding &amp; ownership testing — <strong>Sofiya Bangles</strong>.</p>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn" style="background:rgba(255,255,255,.16);color:#FFF;border-color:rgba(255,255,255,.3)" id="themeBtn">🌙 Dark Mode</button>
+        <button class="btn" style="background:rgba(255,255,255,.16);color:#FFF;border-color:rgba(255,255,255,.3)" onclick="window.print()">🖨 Print Spec</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="callout">
+      <strong>Local Setup Tip:</strong> Make sure the API is running on <code>http://localhost:5000</code> and Supabase PostgreSQL has all migrations applied (<code>npx supabase start</code> → <code>npx supabase db reset</code>). If opening directly via <code>file://</code>, CORS may require <code>WEB_URL=*</code> in dev or serving this file over HTTP (e.g. VS Code Live Server or Next.js). Every response below also works via <code>docs/auth/FULL_LOGGING_AUTH_RBAC_ABAC.postman_collection.json</code>!
+    </div>
+
+    <div class="bar">
+      <label>API Base URL <input id="baseUrl" value="http://localhost:5000/api/v1" /></label>
+      <label>Bootstrap Secret <input id="bootstrapSecret" value="my-local-bootstrap-secret-12345" /></label>
+      <label>Manual TOTP Code (6 digits) <input id="manualTotp" placeholder="123456" style="min-width:120px" /></label>
+      <button class="btn btn-primary" onclick="callApi('GET', '/health', null, null, 200, 'Health Check')">Ping /health</button>
+      <button class="btn btn-danger" onclick="clearState()">Reset Saved Tokens</button>
+    </div>
+
+    <!-- Live Response Inspector -->
+    <div class="output-sticky">
+      <div class="output-head">
+        <span>Last Response:</span>
+        <span id="lastTitle" style="color:var(--muted)">Click any test button below...</span>
+        <span id="lastStatus"></span>
+        <span id="lastExpected" style="font-size:0.78rem;color:var(--muted)"></span>
+        <span id="lastTime" style="margin-left:auto;font-size:0.78rem;color:var(--muted)"></span>
+      </div>
+      <pre id="lastBody">{ "tip": "Responses, HTTP status codes, X-Request-Id, and auto-captured tokens appear here." }</pre>
+    </div>
+
+    <!-- Captured State -->
+    <div class="card">
+      <h3>🔑 Auto-Captured Tokens &amp; IDs</h3>
+      <div class="kv-grid" id="stateGrid"></div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <div class="tabs">
+      <button class="tab active" data-tab="logging">1. Dev Logging &amp; All 6 Levels</button>
+      <button class="tab" data-tab="governance">2. SUPER_ADMIN, TOTP &amp; Magic Link</button>
+      <button class="tab" data-tab="ownership">3. Stores, Products &amp; Ownership (ABAC/RLS)</button>
+      <button class="tab" data-tab="users">4. USER Auth, Refresh Rotation &amp; Security</button>
+      <button class="tab" data-tab="spec">5. Status Code &amp; Log Spec Matrix</button>
+    </div>
+
+    <!-- TAB 1: LOGGING -->
+    <section class="panel active" id="tab-logging">
+      <div class="card">
+        <h3>📊 All 6 Log Levels in <code>apps/api</code> (Pino + PostgreSQL <code>application_logs</code>)</h3>
+        <div style="overflow-x:auto">
+          <table>
+            <thead><tr><th>Level</th><th>Pino Numeric</th><th>When Emitted in This Project</th><th>Dev Console (<code>LOG_PRETTY=true</code>)</th><th>Stored in DB?</th></tr></thead>
+            <tbody>
+              <tr><td><span class="level-pill lv-TRACE">TRACE</span></td><td>10</td><td>Lowest-level diagnostic trace calls (<code>LOG_LEVEL=trace</code>)</td><td>Gray pretty line</td><td>If level enabled</td></tr>
+              <tr><td><span class="level-pill lv-DEBUG">DEBUG</span></td><td>20</td><td>Default minimum in <code>development</code>; internal module debug info</td><td>Blue pretty line</td><td>Yes (when enabled)</td></tr>
+              <tr><td><span class="level-pill lv-INFO">INFO</span></td><td>30</td><td>Successful HTTP <code>2xx/3xx</code> requests, startup, login/signup success</td><td>Green pretty line</td><td>Yes</td></tr>
+              <tr><td><span class="level-pill lv-WARN">WARN</span></td><td>40</td><td>HTTP <code>4xx</code> (<code>400</code>, <code>401</code>, <code>403</code>, <code>404</code>, <code>409</code>, <code>429</code>), aborted client connections</td><td>Yellow pretty line</td><td>Yes</td></tr>
+              <tr><td><span class="level-pill lv-ERROR">ERROR</span></td><td>50</td><td>HTTP <code>5xx</code> (<code>500</code>, <code>502</code>, <code>503</code>), unhandled route exceptions, DB failures</td><td>Red pretty line</td><td>Yes (also <code>/errors</code>)</td></tr>
+              <tr><td><span class="level-pill lv-FATAL">FATAL</span></td><td>60</td><td><code>uncaughtException</code>, <code>unhandledRejection</code>, forced shutdown timeout</td><td>Bright Red</td><td>Yes (flushed on exit)</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="grid">
+        <div class="card">
+          <h3>🚀 Trigger Live Logging Scenarios</h3>
+          <p>Each button calls the real API to produce specific log levels and status codes in your terminal &amp; Supabase <code>application_logs</code> / <code>security_events</code>.</p>
+          <div class="row-actions">
+            <button class="btn btn-success" onclick="callApi('GET','/health',null,null,200,'INFO: Health OK')">INFO • 200 OK</button>
+            <button class="btn btn-warn" onclick="callApi('GET','/does-not-exist',null,null,404,'WARN: Unknown Route 404')">WARN • 404 Not Found</button>
+            <button class="btn btn-warn" onclick="callApi('GET','/auth/me',null,null,401,'WARN: Missing Token 401')">WARN • 401 Missing Token</button>
+            <button class="btn btn-warn" onclick="callApi('GET','/auth/me',null,'sb_at_invalid_fake',401,'WARN: Invalid Opaque Token 401')">WARN • 401 Fake Token</button>
+            <button class="btn btn-warn" onclick="callApi('POST','/auth/signup/user',{fullName:'X',email:'bad-email',phoneNumber:'123',password:'weak'},null,400,'WARN: Zod Validation 400')">WARN • 400 Validation</button>
+            <button class="btn btn-danger" onclick="callApi('POST','/auth/signup/admin',{fullName:'Evil',email:'e@e.com',phoneNumber:'+919000000099',password:'SecurePass123'},null,403,'WARN/SEC: Privilege Escalation 403')">SEC • 403 Blocked Admin Signup</button>
+            <button class="btn" onclick="testInjectedRequestId()">SEC • Sanitize X-Request-Id</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>🔎 Query Admin Observability Endpoints</h3>
+          <p>Uses <code>saAccessToken</code> (or <code>adminAccessToken</code>). Confirms logs, errors, security events, and immutable audit entries persisted to Supabase.</p>
+          <div class="row-actions">
+            <button class="btn btn-primary" onclick="callApi('GET','/admin/logs?page=1&pageSize=20',null,state.saAccessToken||state.adminAccessToken,200,'All App Logs')">GET /admin/logs</button>
+            <button class="btn" onclick="callApi('GET','/admin/logs?level=INFO&page=1&pageSize=20',null,state.saAccessToken||state.adminAccessToken,200,'INFO Logs')">Filter INFO</button>
+            <button class="btn" onclick="callApi('GET','/admin/logs?level=WARN&page=1&pageSize=20',null,state.saAccessToken||state.adminAccessToken,200,'WARN Logs')">Filter WARN</button>
+            <button class="btn btn-danger" onclick="callApi('GET','/admin/logs/errors?page=1&pageSize=20',null,state.saAccessToken||state.adminAccessToken,200,'ERROR/FATAL Logs')">GET /errors</button>
+            <button class="btn btn-warn" onclick="callApi('GET','/admin/logs/security?page=1&pageSize=20',null,state.saAccessToken||state.adminAccessToken,200,'Security Events')">GET /security</button>
+            <button class="btn" onclick="callApi('GET','/admin/logs/audit?page=1&pageSize=20',null,state.saAccessToken||state.adminAccessToken,200,'Audit Logs')">GET /audit</button>
+            <button class="btn" onclick="callApi('GET','/admin/logs/queue-metrics',null,state.saAccessToken||state.adminAccessToken,200,'Queue Metrics')">GET /queue-metrics</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: GOVERNANCE (SUPER_ADMIN + TOTP + MAGIC LINK) -->
+    <section class="panel" id="tab-governance">
+      <div class="grid">
+        <div class="card">
+          <h3>👑 Step 1: Single <code>SUPER_ADMIN</code> &amp; TOTP Setup</h3>
+          <p>Only 1 <code>SUPER_ADMIN</code> allowed globally (DB partial unique index). Must verify TOTP before onboarding admins or managing stores/products.</p>
+          <div class="row-actions">
+            <button class="btn btn-primary" onclick="bootstrapSuperAdmin()">1. Bootstrap SUPER_ADMIN (201)</button>
+            <button class="btn btn-danger" onclick="bootstrapSuperAdmin(true)">2. Duplicate Blocked (409)</button>
+            <button class="btn btn-warn" onclick="callApi('POST','/auth/super-admin/admins/invite',{fullName:'NoMFA',email:'nomfa@sofiya.app'},state.saAccessToken,403,'Pre-MFA Invite Blocked')">3. Pre-MFA Invite (403)</button>
+            <button class="btn btn-success" onclick="setupTotp('sa')">4. Setup TOTP (200)</button>
+            <button class="btn btn-success" onclick="verifyTotp('sa')">5. Verify TOTP (use input above) (200)</button>
+          </div>
+          <p style="margin-top:10px">After TOTP is enabled, test 2-step login using username + recovery code:</p>
+          <div class="row-actions">
+            <button class="btn btn-primary" onclick="saLoginStep1()">6. Login Step 1 (200 mfaRequired)</button>
+            <button class="btn btn-success" onclick="saLoginStep2Recovery()">7. Login Step 2 Recovery (200)</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>✨ Step 2: <code>ADMIN</code> Passwordless Magic-Link Onboarding</h3>
+          <p><code>SUPER_ADMIN</code> invites an <code>ADMIN</code> without setting a password. Admin verifies magic link → sets <strong>username + password</strong> → enrolls TOTP.</p>
+          <div class="row-actions">
+            <button class="btn btn-primary" onclick="inviteAdmin()">1. Invite ADMIN (Magic Link) (201)</button>
+            <button class="btn" onclick="verifyMagicLink()">2. Verify Magic Link (200)</button>
+            <button class="btn btn-success" onclick="completeOnboarding()">3. Set Username &amp; Password (200)</button>
+            <button class="btn btn-danger" onclick="completeOnboarding(true)">4. Reuse Magic Link (400)</button>
+            <button class="btn btn-success" onclick="setupTotp('admin')">5. ADMIN Setup TOTP (200)</button>
+            <button class="btn btn-success" onclick="verifyTotp('admin')">6. ADMIN Verify TOTP (200)</button>
+            <button class="btn" onclick="callApi('GET','/auth/super-admin/admins',null,state.saAccessToken,200,'List Admins')">List Admins (SA 200)</button>
+            <button class="btn btn-warn" onclick="callApi('GET','/auth/super-admin/admins',null,state.adminAccessToken,403,'ADMIN List Admins Blocked')">List Admins (ADMIN 403)</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: STORES & PRODUCTS -->
+    <section class="panel" id="tab-ownership">
+      <div class="card">
+        <h3>🏬 Strict Store &amp; Product Ownership (RBAC + MFA + ABAC + RLS)</h3>
+        <p>Even <code>SUPER_ADMIN</code> cannot edit/delete products owned by an <code>ADMIN</code>. <code>ADMIN</code> cannot add/delete products in <code>SUPER_ADMIN</code>'s store.</p>
+        <div class="row-actions">
+          <button class="btn btn-primary" onclick="saCreateStore()">1. SA Create Own Store (201)</button>
+          <button class="btn btn-primary" onclick="saCreateProduct()">2. SA Create Own Product (201)</button>
+          <button class="btn btn-success" onclick="adminCreateProduct()">3. ADMIN Create Own Product (201)</button>
+          <button class="btn btn-danger" onclick="callApi('POST','/products',{storeId:state.saStoreId,name:'Hijack',price:10},state.adminAccessToken,403,'ADMIN Hijack SA Store')">4. ADMIN → SA Store (403)</button>
+          <button class="btn btn-danger" onclick="callApi('DELETE','/products/'+state.saProductId,null,state.adminAccessToken,403,'ADMIN Delete SA Product')">5. ADMIN Delete SA Product (403)</button>
+          <button class="btn btn-danger" onclick="callApi('DELETE','/products/'+state.adminProductId,null,state.saAccessToken,403,'SA Delete ADMIN Product')">6. SA Delete ADMIN Product (403)</button>
+          <button class="btn" onclick="suspendAdmin()">7. SA Suspend ADMIN (200)</button>
+          <button class="btn btn-warn" onclick="callApi('GET','/auth/me',null,state.adminAccessToken,401,'Suspended ADMIN Token Killed')">8. Suspended ADMIN /me (401)</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: USER & TOKENS -->
+    <section class="panel" id="tab-users">
+      <div class="card">
+        <h3>👤 <code>USER</code> Lifecycle, Product Owner Details &amp; Refresh Reuse Detection</h3>
+        <div class="row-actions">
+          <button class="btn btn-success" onclick="userSignup()">1. Register USER (201)</button>
+          <button class="btn btn-primary" onclick="userLogin()">2. Login USER (200)</button>
+          <button class="btn" onclick="callApi('GET','/products',null,state.userAccessToken,200,'USER List Products')">3. List Products (200)</button>
+          <button class="btn" onclick="callApi('GET','/products/'+state.adminProductId,null,state.userAccessToken,200,'USER Product Detail + Owner')">4. Product Detail + Owner (200)</button>
+          <button class="btn btn-danger" onclick="callApi('DELETE','/products/'+state.adminProductId,null,state.userAccessToken,403,'USER Delete Blocked')">5. USER Delete Product (403)</button>
+          <button class="btn btn-warn" onclick="callApi('GET','/admin/logs',null,state.userAccessToken,403,'USER Admin Logs Blocked')">6. USER Admin Logs (403)</button>
+          <button class="btn btn-primary" onclick="userRefresh()">7. Rotate Refresh Token (200)</button>
+          <button class="btn btn-danger" onclick="replayOldRefresh()">8. Replay Old RT (401 REUSE!)</button>
+          <button class="btn" onclick="callApi('POST','/auth/logout',null,state.userAccessToken,200,'USER Logout')">9. Logout (200)</button>
+          <button class="btn btn-warn" onclick="callApi('GET','/auth/me',null,state.userAccessToken,401,'Revoked Token Check')">10. Revoked /me (401)</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: STATUS CODE SPEC MATRIX -->
+    <section class="panel" id="tab-spec">
+      <div class="card">
+        <h3>📋 HTTP Status Code, Log Level &amp; Audit Action Reference</h3>
+        <div style="overflow-x:auto">
+          <table>
+            <thead><tr><th>Status</th><th>Code</th><th>When Returned</th><th>Log Level</th><th>Audit / Security Event</th></tr></thead>
+            <tbody>
+              <tr><td><span class="status-badge s-2xx">200</span></td><td><code>OK</code></td><td>Login, refresh, logout, GET/PATCH/DELETE success</td><td>INFO</td><td><code>LOGIN_SUCCESS</code>, <code>TOKEN_REFRESH</code>, <code>LOGOUT</code>, <code>TOTP_VERIFIED</code></td></tr>
+              <tr><td><span class="status-badge s-2xx">201</span></td><td><code>CREATED</code></td><td>Signup, bootstrap, magic-link invite, store/product created</td><td>INFO</td><td><code>SIGNUP_SUCCESS</code>, <code>ADMIN_MAGIC_LINK_CREATED</code>, <code>PRODUCT_CREATED</code></td></tr>
+              <tr><td><span class="status-badge s-4xx">400</span></td><td><code>VALIDATION_ERROR</code></td><td>Zod failure, weak password, invalid/used magic link, bad date range</td><td>WARN</td><td><code>SIGNUP_FAILED</code></td></tr>
+              <tr><td><span class="status-badge s-4xx">401</span></td><td><code>UNAUTHORIZED</code></td><td>Missing/invalid/expired/revoked opaque token, wrong password, RT reuse</td><td>WARN</td><td><code>LOGIN_FAILED</code>, <code>UNAUTHORIZED_ACCESS</code>, <code>REFRESH_TOKEN_REUSE_DETECTED</code></td></tr>
+              <tr><td><span class="status-badge s-4xx">403</span></td><td><code>FORBIDDEN</code></td><td>RBAC role/perm denied, ABAC ownership denied, MFA required, admin signup</td><td>WARN</td><td><code>PERMISSION_DENIED</code>, <code>ABAC_DENIED</code>, <code>MFA_REQUIRED_DENIED</code>, <code>PRIVILEGE_ESCALATION_ATTEMPT</code></td></tr>
+              <tr><td><span class="status-badge s-4xx">404</span></td><td><code>NOT_FOUND</code></td><td>Unknown route or missing store/product/session/user</td><td>WARN</td><td>—</td></tr>
+              <tr><td><span class="status-badge s-4xx">409</span></td><td><code>CONFLICT</code></td><td>Duplicate email/phone/username or 2nd <code>SUPER_ADMIN</code> bootstrap</td><td>WARN</td><td><code>SIGNUP_FAILED</code></td></tr>
+              <tr><td><span class="status-badge s-4xx">429</span></td><td><code>TOO_MANY_REQUESTS</code></td><td>Rate limit exceeded or account locked after failed logins</td><td>WARN</td><td><code>RATE_LIMIT_EXCEEDED</code>, <code>ACCOUNT_LOCKED</code></td></tr>
+              <tr><td><span class="status-badge s-5xx">500</span></td><td><code>INTERNAL_ERROR</code></td><td>Unhandled server exception (credentials redacted)</td><td>ERROR</td><td>Error log in <code>application_logs</code></td></tr>
+              <tr><td><span class="status-badge s-5xx">503</span></td><td><code>DATABASE_ERROR</code></td><td>Supabase/PostgreSQL unreachable or unconfigured</td><td>ERROR</td><td>Error log in <code>application_logs</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const state = JSON.parse(localStorage.getItem('sofiya-wb-state') || '{}');
+    function saveState() { localStorage.setItem('sofiya-wb-state', JSON.stringify(state)); renderState(); }
+    function clearState() { Object.keys(state).forEach(k => delete state[k]); saveState(); }
+    function renderState() {
+      const keys = ['saAccessToken','saChallengeToken','saTotpSecret','saRecoveryCode','saStoreId','saProductId','adminUserId','adminMagicToken','adminAccessToken','adminTotpSecret','adminStoreId','adminProductId','userAccessToken','userRefreshToken','oldRefreshToken'];
+      document.getElementById('stateGrid').innerHTML = keys.map(k =>
+        `<div class="kv-item" title="${state[k]||''}"><b>${k}</b>${state[k] ? String(state[k]).slice(0,26)+'…' : '<span style="opacity:.45">— empty —</span>'}</div>`
+      ).join('');
+    }
+    renderState();
+
+    // Tabs
+    document.querySelectorAll('.tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+        tab.classList.add('active');
+        document.getElementById('tab-' + tab.dataset.tab).classList.add('active');
+      });
+    });
+
+    // Theme
+    const themeBtn = document.getElementById('themeBtn');
+    themeBtn.addEventListener('click', () => {
+      const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+      document.documentElement.dataset.theme = next;
+      themeBtn.textContent = next === 'dark' ? '☀ Light Mode' : '🌙 Dark Mode';
+    });
+
+    async function callApi(method, path, body, token, expectedStatus, title, extraHeaders = {}) {
+      const base = document.getElementById('baseUrl').value.replace(/\/+$/, '');
+      const headers = { ...extraHeaders };
+      if (body !== null && body !== undefined) headers['Content-Type'] = 'application/json';
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+
+      const t0 = performance.now();
+      try {
+        const res = await fetch(`${base}${path}`, {
+          method,
+          headers,
+          body: body !== null && body !== undefined ? JSON.stringify(body) : undefined,
+        });
+        const ms = (performance.now() - t0).toFixed(1);
+        const text = await res.text();
+        let json;
+        try { json = JSON.parse(text); } catch { json = text; }
+
+        const cls = res.status < 300 ? 's-2xx' : res.status < 500 ? 's-4xx' : 's-5xx';
+        document.getElementById('lastTitle').textContent = `${method} ${path} — ${title}`;
+        document.getElementById('lastStatus').innerHTML = `<span class="status-badge ${cls}">${res.status} ${res.statusText}</span>`;
+        document.getElementById('lastExpected').textContent = expectedStatus ? (res.status === expectedStatus ? `✅ Matched expected ${expectedStatus}` : `⚠ Expected ${expectedStatus}`) : '';
+        document.getElementById('lastTime').textContent = `${ms} ms • reqId: ${res.headers.get('x-request-id') || '—'}`;
+        document.getElementById('lastBody').textContent = typeof json === 'string' ? json : JSON.stringify(json, null, 2);
+        return { status: res.status, data: json };
+      } catch (err) {
+        document.getElementById('lastTitle').textContent = `${method} ${path} — ${title}`;
+        document.getElementById('lastStatus').innerHTML = `<span class="status-badge s-err">NETWORK / CORS ERROR</span>`;
+        document.getElementById('lastExpected').textContent = 'Is API running on port 5000?';
+        document.getElementById('lastTime').textContent = '';
+        document.getElementById('lastBody').textContent = String(err);
+        return { status: 0, data: null };
+      }
+    }
+
+    async function testInjectedRequestId() {
+      await callApi('GET', '/health', null, null, 200, 'Malicious X-Request-Id Replaced', { 'X-Request-Id': 'bad id with spaces!' });
+    }
+    async function bootstrapSuperAdmin(isDup = false) {
+      const secret = document.getElementById('bootstrapSecret').value;
+      const body = isDup
+        ? { fullName: 'Dup Root', username: 'dup_root', email: 'dup@sofiya.app', password: 'SuperPassword123' }
+        : { fullName: 'Sofiya Root', username: 'sofiya_root', email: 'root@sofiya.app', password: 'SuperPassword123' };
+      const r = await callApi('POST', '/auth/super-admin/bootstrap', body, null, isDup ? 409 : 201, isDup ? 'Duplicate SUPER_ADMIN Blocked' : 'Bootstrap SUPER_ADMIN', { 'X-Bootstrap-Secret': secret });
+      if (r.status === 201 && r.data?.data) {
+        state.saAccessToken = r.data.data.accessToken;
+        saveState();
+      }
+    }
+    async function setupTotp(who) {
+      const token = who === 'sa' ? state.saAccessToken : state.adminAccessToken;
+      const r = await callApi('POST', '/auth/totp/setup', null, token, 200, `${who.toUpperCase()} TOTP Setup`);
+      if (r.status === 200 && r.data?.data) {
+        if (who === 'sa') { state.saTotpSecret = r.data.data.secret; state.saRecoveryCode = r.data.data.recoveryCodes[0]; }
+        else { state.adminTotpSecret = r.data.data.secret; }
+        saveState();
+      }
+    }
+    async function verifyTotp(who) {
+      const code = document.getElementById('manualTotp').value.trim();
+      const token = who === 'sa' ? state.saAccessToken : state.adminAccessToken;
+      await callApi('POST', '/auth/totp/verify-setup', { code }, token, 200, `${who.toUpperCase()} Verify TOTP`);
+    }
+    async function saLoginStep1() {
+      const r = await callApi('POST', '/auth/login/mfa', { identifier: 'sofiya_root', password: 'SuperPassword123' }, null, 200, 'SA Login Step 1');
+      if (r.status === 200 && r.data?.data?.challengeToken) { state.saChallengeToken = r.data.data.challengeToken; saveState(); }
+    }
+    async function saLoginStep2Recovery() {
+      const r = await callApi('POST', '/auth/login/totp', { challengeToken: state.saChallengeToken, recoveryCode: state.saRecoveryCode }, null, 200, 'SA Login Step 2 (Recovery)');
+      if (r.status === 200 && r.data?.data?.accessToken) { state.saAccessToken = r.data.data.accessToken; saveState(); }
+    }
+    async function inviteAdmin() {
+      const r = await callApi('POST', '/auth/super-admin/admins/invite', { fullName: 'Anita Admin', email: 'anita@sofiya.app', storeName: 'Anita Bangles' }, state.saAccessToken, 201, 'Invite ADMIN (Magic Link)');
+      if (r.status === 201 && r.data?.data) {
+        state.adminUserId = r.data.data.adminUserId;
+        state.adminStoreId = r.data.data.storeId;
+        if (r.data.data.token) state.adminMagicToken = r.data.data.token;
+        saveState();
+      }
+    }
+    async function verifyMagicLink() {
+      await callApi('GET', `/auth/admin/onboarding/verify?token=${encodeURIComponent(state.adminMagicToken || '')}`, null, null, 200, 'Verify Magic Link');
+    }
+    async function completeOnboarding(reuse = false) {
+      const r = await callApi('POST', '/auth/admin/onboarding/complete', { token: state.adminMagicToken, username: reuse ? 'anita_dupe' : 'anita_store', password: 'AdminPassword123' }, null, reuse ? 400 : 200, reuse ? 'Reuse Magic Link Blocked' : 'Complete Admin Onboarding');
+      if (r.status === 200 && r.data?.data?.accessToken) { state.adminAccessToken = r.data.data.accessToken; saveState(); }
+    }
+    async function saCreateStore() {
+      const r = await callApi('POST', '/stores', { name: 'Sofiya Flagship' }, state.saAccessToken, 201, 'SA Create Own Store');
+      if (r.status === 201 && r.data?.data?.store) { state.saStoreId = r.data.data.store.id; saveState(); }
+    }
+    async function saCreateProduct() {
+      const r = await callApi('POST', '/products', { storeId: state.saStoreId, name: 'Royal Bridal Chuda', price: 4500, stockQuantity: 10 }, state.saAccessToken, 201, 'SA Create Own Product');
+      if (r.status === 201 && r.data?.data?.product) { state.saProductId = r.data.data.product.id; saveState(); }
+    }
+    async function adminCreateProduct() {
+      const r = await callApi('POST', '/products', { storeId: state.adminStoreId, name: 'Kundan Gold Set', price: 2200, stockQuantity: 15 }, state.adminAccessToken, 201, 'ADMIN Create Own Product');
+      if (r.status === 201 && r.data?.data?.product) { state.adminProductId = r.data.data.product.id; saveState(); }
+    }
+    async function suspendAdmin() {
+      await callApi('PATCH', `/auth/super-admin/admins/${state.adminUserId}/status`, { accountStatus: 'SUSPENDED' }, state.saAccessToken, 200, 'SA Suspend ADMIN');
+    }
+    async function userSignup() {
+      await callApi('POST', '/auth/signup/user', { fullName: 'Riya User', email: 'riya@example.com', phoneNumber: '+919876543210', password: 'UserPassword123' }, null, 201, 'Register USER');
+    }
+    async function userLogin() {
+      const r = await callApi('POST', '/auth/login', { email: 'riya@example.com', password: 'UserPassword123' }, null, 200, 'Login USER');
+      if (r.status === 200 && r.data?.data) {
+        state.userAccessToken = r.data.data.accessToken;
+        state.userRefreshToken = r.data.data.refreshToken;
+        state.oldRefreshToken = r.data.data.refreshToken;
+        saveState();
+      }
+    }
+    async function userRefresh() {
+      const r = await callApi('POST', '/auth/refresh', { refreshToken: state.userRefreshToken }, null, 200, 'Rotate Refresh Token');
+      if (r.status === 200 && r.data?.data) {
+        state.userAccessToken = r.data.data.accessToken;
+        state.userRefreshToken = r.data.data.refreshToken;
+        saveState();
+      }
+    }
+    async function replayOldRefresh() {
+      await callApi('POST', '/auth/refresh', { refreshToken: state.oldRefreshToken }, null, 401, 'Replay Old Refresh Token (Reuse Detection!)');
+    }
+  </script>
+</body>
+</html>

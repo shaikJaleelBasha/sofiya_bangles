@@ -5,11 +5,38 @@ export type LogOutcome = 'success' | 'client_error' | 'server_error' | 'aborted'
 export type IpVersion = 'IPv4' | 'IPv6' | 'unknown';
 
 export type AuditAction =
+  | 'SIGNUP_SUCCESS'
+  | 'SIGNUP_FAILED'
   | 'LOGIN_SUCCESS'
   | 'LOGIN_FAILED'
+  | 'ACCOUNT_LOCKED'
   | 'LOGOUT'
+  | 'LOGOUT_ALL'
+  | 'SESSION_REVOKED'
   | 'TOKEN_REFRESH'
+  | 'TOKEN_REVOKED'
   | 'INVALID_REFRESH_TOKEN'
+  | 'REFRESH_TOKEN_REUSE_DETECTED'
+  | 'PASSWORD_CHANGED'
+  | 'PASSWORD_RESET_REQUESTED'
+  | 'PASSWORD_RESET_COMPLETED'
+  | 'PROFILE_UPDATED'
+  | 'ADMIN_BOOTSTRAPPED'
+  | 'ADMIN_INVITATION_CREATED'
+  | 'ADMIN_INVITATION_ACCEPTED'
+  | 'USER_ROLE_UPDATED'
+  | 'USER_STATUS_UPDATED'
+  | 'PRIVILEGE_ESCALATION_ATTEMPT'
+  | 'ADMIN_MAGIC_LINK_CREATED'
+  | 'ADMIN_ONBOARDING_COMPLETED'
+  | 'TOTP_SETUP_STARTED'
+  | 'TOTP_ENABLED'
+  | 'TOTP_VERIFIED'
+  | 'TOTP_FAILED'
+  | 'TOTP_DISABLED'
+  | 'STORE_CREATED'
+  | 'STORE_UPDATED'
+  | 'ABAC_DENIED'
   | 'PRODUCT_CREATED'
   | 'PRODUCT_UPDATED'
   | 'PRODUCT_DELETED'
@@ -25,7 +52,14 @@ export type AuditAction =
 
 export type SecurityEventType =
   | 'LOGIN_FAILED'
+  | 'ACCOUNT_LOCKED'
   | 'INVALID_REFRESH_TOKEN'
+  | 'REFRESH_TOKEN_REUSE_DETECTED'
+  | 'PRIVILEGE_ESCALATION_ATTEMPT'
+  | 'TOTP_FAILED'
+  | 'MFA_REQUIRED_DENIED'
+  | 'ABAC_DENIED'
+  | 'CSRF_VALIDATION_FAILED'
   | 'ACCESS_DENIED'
   | 'PERMISSION_DENIED'
   | 'UNAUTHORIZED_ACCESS'
@@ -35,7 +69,17 @@ export type SecurityEventType =
 
 export type SecuritySeverity = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
 
-export type UserRole = 'admin' | 'seller' | 'customer' | 'system' | 'anonymous';
+export type UserRole =
+  | 'USER'
+  | 'BUYER'
+  | 'SELLER'
+  | 'ADMIN'
+  | 'SUPER_ADMIN'
+  | 'admin'
+  | 'seller'
+  | 'customer'
+  | 'system'
+  | 'anonymous';
 
 export interface ClientNetworkInfo {
   ip: string | null;

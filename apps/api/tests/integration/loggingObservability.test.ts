@@ -14,7 +14,9 @@ import {
   type SecurityEventRecord,
 } from '../../src/logging/index.js';
 import { setTokenVerifier } from '../../src/middleware/authMiddleware.js';
-import { authService } from '../../src/modules/auth/auth.service.js';
+import { hashPassword } from '../../src/modules/auth/auth.crypto.js';
+import { setAuthRepository } from '../../src/modules/auth/auth.repository.js';
+import { InMemoryAuthRepository } from '../helpers/inMemoryAuthRepository.js';
 
 class InMemoryLogStore implements LogPersistenceAdapter {
   public appLogs: ApplicationLogRecord[] = [];
@@ -76,6 +78,7 @@ class InMemoryLogStore implements LogPersistenceAdapter {
 
 describe('Logging & Observability Integration Suite', () => {
   let store: InMemoryLogStore;
+  let authRepo: InMemoryAuthRepository;
   const storeId = '11111111-1111-4111-8111-111111111111';
   const variantId = '22222222-2222-4222-8222-222222222222';
   const adminId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -94,9 +97,11 @@ describe('Logging & Observability Integration Suite', () => {
     },
   });
 
-  beforeEach(() => {
+  beforeEach(async () => {
     store = new InMemoryLogStore();
+    authRepo = new InMemoryAuthRepository();
     setLogPersistenceAdapter(store);
+    setAuthRepository(authRepo);
 
     setTokenVerifier(async (token) => {
       if (token === 'admin-token') return { id: adminId, role: 'admin', storeIds: [storeId] };
@@ -105,36 +110,22 @@ describe('Logging & Observability Integration Suite', () => {
       return null;
     });
 
-    authService.setAdapter({
-      async signIn({ email, password }) {
-        if (email === 'seller@sofiya.app' && password === 'ValidPass123!') {
-          return {
-            accessToken: 'seller-token',
-            refreshToken: 'valid-refresh-token-123',
-            userId: sellerId,
-            role: 'seller',
-          };
-        }
-        return null;
-      },
-      async refresh(token) {
-        if (token === 'valid-refresh-token-123') {
-          return {
-            accessToken: 'seller-token-new',
-            refreshToken: 'valid-refresh-token-456',
-            userId: sellerId,
-            role: 'seller',
-          };
-        }
-        return null;
-      },
-      async signOut() {},
+    await authRepo.createUser({
+      fullName: 'Test Seller',
+      email: 'seller@sofiya.app',
+      phoneNumber: '+919876500001',
+      passwordHash: await hashPassword('ValidPass123!'),
+      role: 'SELLER',
+      accountStatus: 'ACTIVE',
+      emailVerified: true,
+      phoneVerified: true,
     });
   });
 
   afterEach(async () => {
     await dbLogTransport.flush();
     setLogPersistenceAdapter(null);
+    setAuthRepository(null);
     setTokenVerifier(null);
   });
 
@@ -213,15 +204,16 @@ describe('Logging & Observability Integration Suite', () => {
       .post('/api/v1/auth/login')
       .send({ email: 'seller@sofiya.app', password: 'ValidPass123!' });
     assert.equal(okRes.status, 200);
+    const issuedRefreshToken = okRes.body.data.refreshToken as string;
 
     const refreshOk = await request(app)
       .post('/api/v1/auth/refresh')
-      .send({ refresh_token: 'valid-refresh-token-123' });
+      .send({ refresh_token: issuedRefreshToken });
     assert.equal(refreshOk.status, 200);
 
     const refreshBad = await request(app)
       .post('/api/v1/auth/refresh')
-      .send({ refresh_token: 'tampered-refresh-token' });
+      .send({ refresh_token: 'tampered-refresh-token-value-123' });
     assert.equal(refreshBad.status, 401);
 
     const logoutRes = await request(app)
