@@ -1,0 +1,1582 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Authentication &amp; Authorization Technical Specification — Sofiya Bangles</title>
+  <style>
+    :root {
+      --primary: #4F46E5;
+      --secondary: #7C3AED;
+      --accent: #06B6D4;
+      --success: #10B981;
+      --warning: #F59E0B;
+      --danger: #EF4444;
+      --bg: #F8FAFC;
+      --bg-alt: #EEF2FF;
+      --card: #FFFFFF;
+      --text: #1E293B;
+      --muted: #64748B;
+      --border: #E2E8F0;
+      --code-bg: #0F172A;
+      --code-text: #E2E8F0;
+      --sidebar-bg: #0F172A;
+      --sidebar-text: #CBD5E1;
+      --shadow: 0 8px 28px rgba(15, 23, 42, 0.08);
+      --shadow-sm: 0 2px 10px rgba(15, 23, 42, 0.05);
+      --radius: 14px;
+      --sidebar-w: 276px;
+      --topbar-h: 64px;
+    }
+
+    [data-theme="dark"] {
+      --bg: #0F172A;
+      --bg-alt: #1E293B;
+      --card: #162033;
+      --text: #F1F5F9;
+      --muted: #94A3B8;
+      --border: #2A3A55;
+      --code-bg: #09101D;
+      --code-text: #E2E8F0;
+      --sidebar-bg: #090F1D;
+      --sidebar-text: #CBD5E1;
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+      --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.25);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: var(--sidebar-w);
+      height: 100vh;
+      background: var(--sidebar-bg);
+      color: var(--sidebar-text);
+      display: flex;
+      flex-direction: column;
+      z-index: 50;
+      border-right: 1px solid rgba(255, 255, 255, 0.08);
+      transition: transform 0.25s ease;
+    }
+    .sidebar-brand {
+      padding: 20px 18px 16px;
+      background: linear-gradient(135deg, rgba(79,70,229,0.4), rgba(124,58,237,0.35), rgba(6,182,212,0.22));
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .sidebar-brand h2 {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 800;
+      color: #FFFFFF;
+      letter-spacing: -0.01em;
+    }
+    .sidebar-brand p {
+      margin: 4px 0 0;
+      font-size: 0.74rem;
+      color: #E2E8F0;
+      opacity: 0.85;
+    }
+    .sidebar-nav {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 10px 24px;
+    }
+    .sidebar-nav::-webkit-scrollbar { width: 6px; }
+    .sidebar-nav::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.3); border-radius: 99px; }
+    .nav-group-label {
+      font-size: 0.66rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #64748B;
+      padding: 10px 10px 4px;
+      font-weight: 700;
+    }
+    .nav-link {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 7px 10px;
+      margin: 2px 0;
+      border-radius: 9px;
+      color: #CBD5E1;
+      text-decoration: none;
+      font-size: 0.82rem;
+      font-weight: 500;
+      transition: all 0.16s ease;
+    }
+    .nav-link:hover { background: rgba(79,70,229,0.22); color: #FFFFFF; }
+    .nav-link.active {
+      background: linear-gradient(90deg, var(--primary), var(--secondary));
+      color: #FFFFFF;
+      font-weight: 600;
+      box-shadow: 0 4px 12px rgba(79,70,229,0.35);
+    }
+    .nav-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    /* Topbar */
+    .topbar {
+      position: fixed;
+      top: 0;
+      left: var(--sidebar-w);
+      right: 0;
+      height: var(--topbar-h);
+      background: rgba(255,255,255,0.88);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 0 24px;
+      z-index: 40;
+    }
+    [data-theme="dark"] .topbar { background: rgba(15,23,42,0.88); }
+    .menu-btn {
+      display: none;
+      background: var(--bg-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 8px 10px;
+      font-size: 1rem;
+      cursor: pointer;
+    }
+    .search-wrap {
+      flex: 1;
+      max-width: 440px;
+      position: relative;
+    }
+    .search-wrap input {
+      width: 100%;
+      padding: 9px 14px 9px 36px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.87rem;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .search-wrap input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(79,70,229,0.18);
+    }
+    .search-icon {
+      position: absolute;
+      left: 11px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--muted);
+      font-size: 0.9rem;
+      pointer-events: none;
+    }
+    .topbar-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 9px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+    .btn:hover { border-color: var(--primary); color: var(--primary); }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--primary), var(--secondary));
+      border-color: transparent;
+      color: #FFFFFF;
+    }
+    .btn-primary:hover { color: #FFFFFF; opacity: 0.93; transform: translateY(-1px); }
+
+    /* Main Content */
+    .main {
+      margin-left: var(--sidebar-w);
+      padding: calc(var(--topbar-h) + 24px) 32px 64px;
+      max-width: 1320px;
+    }
+
+    /* Cover Hero */
+    .hero {
+      background: linear-gradient(135deg, #312E81 0%, #4F46E5 38%, #7C3AED 70%, #0891B2 100%);
+      color: #FFFFFF;
+      padding: 40px 38px;
+      border-radius: 22px;
+      box-shadow: 0 20px 50px rgba(79, 70, 229, 0.28);
+      position: relative;
+      overflow: hidden;
+      margin-bottom: 28px;
+    }
+    .hero::after {
+      content: "";
+      position: absolute;
+      width: 340px;
+      height: 340px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(6,182,212,0.42), transparent 70%);
+      top: -110px;
+      right: -80px;
+      pointer-events: none;
+    }
+    .hero-badges { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; position: relative; z-index: 1; }
+    .hero-pill {
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      background: rgba(255,255,255,0.16);
+      border: 1px solid rgba(255,255,255,0.28);
+      backdrop-filter: blur(6px);
+    }
+    .hero h1 {
+      margin: 0 0 10px;
+      font-size: clamp(1.7rem, 3vw, 2.55rem);
+      font-weight: 850;
+      letter-spacing: -0.025em;
+      line-height: 1.15;
+      position: relative;
+      z-index: 1;
+    }
+    .hero .subtitle {
+      font-size: 1.05rem;
+      color: rgba(255,255,255,0.92);
+      max-width: 780px;
+      margin: 0 0 24px;
+      position: relative;
+      z-index: 1;
+    }
+    .hero-meta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 12px;
+      position: relative;
+      z-index: 1;
+    }
+    .hero-meta-card {
+      background: rgba(15,23,42,0.28);
+      border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+    .hero-meta-card .lbl { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.8; }
+    .hero-meta-card .val { font-size: 0.9rem; font-weight: 700; margin-top: 3px; }
+
+    /* Sections */
+    .section {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 28px 30px;
+      margin-bottom: 24px;
+      box-shadow: var(--shadow-sm);
+      scroll-margin-top: calc(var(--topbar-h) + 18px);
+    }
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 18px;
+      padding-bottom: 12px;
+      border-bottom: 2px solid var(--border);
+    }
+    .section-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 0;
+      font-size: 1.35rem;
+      font-weight: 800;
+      letter-spacing: -0.015em;
+    }
+    .sec-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 32px;
+      height: 32px;
+      padding: 0 8px;
+      border-radius: 10px;
+      font-size: 0.8rem;
+      font-weight: 800;
+      color: #FFFFFF;
+      background: linear-gradient(135deg, var(--primary), var(--secondary));
+    }
+    h3 { margin: 22px 0 10px; font-size: 1.05rem; font-weight: 750; color: var(--text); }
+    p { margin: 8px 0 12px; color: var(--text); }
+    .muted { color: var(--muted); font-size: 0.88rem; }
+
+    /* KPI Dashboard Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+      gap: 14px;
+      margin-bottom: 22px;
+    }
+    .kpi-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 18px 16px;
+      box-shadow: var(--shadow-sm);
+      border-top: 4px solid var(--primary);
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
+    }
+    .kpi-card:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+    .kpi-card.indigo { border-top-color: var(--primary); }
+    .kpi-card.purple { border-top-color: var(--secondary); }
+    .kpi-card.cyan { border-top-color: var(--accent); }
+    .kpi-card.green { border-top-color: var(--success); }
+    .kpi-card.amber { border-top-color: var(--warning); }
+    .kpi-card.red { border-top-color: var(--danger); }
+    .kpi-num { font-size: 1.9rem; font-weight: 850; letter-spacing: -0.03em; line-height: 1.1; }
+    .kpi-label { font-size: 0.8rem; font-weight: 700; color: var(--muted); margin-top: 6px; }
+    .kpi-sub { font-size: 0.72rem; color: var(--muted); margin-top: 3px; }
+
+    /* Info Cards */
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 14px;
+      margin: 14px 0;
+    }
+    .info-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .info-card h4 { margin: 0 0 6px; font-size: 0.94rem; font-weight: 750; }
+    .info-card p, .info-card ul { margin: 0; font-size: 0.85rem; color: var(--muted); }
+    .info-card ul { padding-left: 18px; margin-top: 6px; }
+
+    /* Status Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 750;
+      letter-spacing: 0.025em;
+      white-space: nowrap;
+    }
+    .b-verified { background: rgba(16,185,129,0.14); color: #059669; border: 1px solid rgba(16,185,129,0.35); }
+    .b-impl { background: rgba(79,70,229,0.14); color: #4F46E5; border: 1px solid rgba(79,70,229,0.32); }
+    .b-partial { background: rgba(245,158,11,0.16); color: #B45309; border: 1px solid rgba(245,158,11,0.38); }
+    .b-missing { background: rgba(239,68,68,0.14); color: #DC2626; border: 1px solid rgba(239,68,68,0.32); }
+    .b-unverified { background: rgba(100,116,139,0.16); color: #475569; border: 1px solid rgba(100,116,139,0.35); }
+    [data-theme="dark"] .b-verified { color: #34D399; }
+    [data-theme="dark"] .b-impl { color: #A5B4FC; }
+    [data-theme="dark"] .b-partial { color: #FCD34D; }
+    [data-theme="dark"] .b-missing { color: #FCA5A5; }
+    [data-theme="dark"] .b-unverified { color: #CBD5E1; }
+
+    /* Method Badges */
+    .method {
+      display: inline-block;
+      min-width: 66px;
+      text-align: center;
+      padding: 4px 8px;
+      border-radius: 7px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      color: #FFFFFF;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    .m-GET { background: #0EA5E9; }
+    .m-POST { background: #10B981; }
+    .m-PATCH { background: #F59E0B; }
+    .m-DELETE { background: #EF4444; }
+    .m-PUT { background: #7C3AED; }
+
+    /* Callouts */
+    .callout {
+      border-radius: 12px;
+      padding: 14px 18px;
+      margin: 14px 0;
+      border-left: 4px solid var(--primary);
+      background: rgba(79,70,229,0.07);
+      font-size: 0.9rem;
+    }
+    .callout.warn { border-left-color: var(--warning); background: rgba(245,158,11,0.1); }
+    .callout.danger { border-left-color: var(--danger); background: rgba(239,68,68,0.09); }
+    .callout.success { border-left-color: var(--success); background: rgba(16,185,129,0.1); }
+    .callout strong { display: block; margin-bottom: 3px; }
+
+    /* Tables */
+    .table-wrap { overflow-x: auto; margin: 12px 0 18px; border-radius: 12px; border: 1px solid var(--border); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+    th {
+      background: linear-gradient(90deg, rgba(79,70,229,0.1), rgba(124,58,237,0.08));
+      color: var(--text);
+      font-weight: 750;
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    td { padding: 9px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    tr:last-child td { border-bottom: none; }
+    tbody tr:hover { background: rgba(79,70,229,0.035); }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+      font-size: 0.81em;
+      background: rgba(79,70,229,0.1);
+      color: var(--primary);
+      padding: 2px 6px;
+      border-radius: 5px;
+    }
+    [data-theme="dark"] code { background: rgba(124,58,237,0.22); color: #C4B5FD; }
+
+    /* Code blocks */
+    pre {
+      background: var(--code-bg);
+      color: var(--code-text);
+      padding: 15px 18px;
+      border-radius: 12px;
+      overflow-x: auto;
+      font-size: 0.8rem;
+      line-height: 1.55;
+      margin: 10px 0 14px;
+      border: 1px solid rgba(148,163,184,0.2);
+      position: relative;
+    }
+    pre code { background: none; color: inherit; padding: 0; font-size: inherit; }
+    .copy-btn {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      background: rgba(255,255,255,0.12);
+      color: #E2E8F0;
+      border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 6px;
+      padding: 3px 8px;
+      font-size: 0.7rem;
+      cursor: pointer;
+    }
+    .copy-btn:hover { background: rgba(79,70,229,0.65); }
+
+    /* Directory Tree */
+    .tree {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+      font-size: 0.82rem;
+      background: var(--code-bg);
+      color: #E2E8F0;
+      padding: 20px 22px;
+      border-radius: 12px;
+      overflow-x: auto;
+      line-height: 1.65;
+      white-space: pre;
+      tab-size: 2;
+      border: 1px solid rgba(148,163,184,0.2);
+    }
+    .tree .hl { color: #34D399; font-weight: 700; }
+    .tree .dir { color: #38BDF8; font-weight: 700; }
+    .tree .cmt { color: #94A3B8; }
+
+    /* Dark-mode SVG label contrast */
+    [data-theme="dark"] .diagram-box svg text[fill="#1E293B"] { fill: #E2E8F0; }
+    [data-theme="dark"] .diagram-box svg text[fill="#64748B"] { fill: #94A3B8; }
+    [data-theme="dark"] .diagram-box svg text[fill="#475569"] { fill: #CBD5E1; }
+    [data-theme="dark"] .diagram-box svg text[fill="#059669"] { fill: #34D399; }
+    [data-theme="dark"] .diagram-box svg text[fill="#D97706"] { fill: #FBBF24; }
+    [data-theme="dark"] .diagram-box svg text[fill="#DC2626"] { fill: #F87171; }
+    [data-theme="dark"] .diagram-box svg text[fill="#4F46E5"] { fill: #A5B4FC; }
+    [data-theme="dark"] .diagram-box svg text[fill="#0891B2"] { fill: #22D3EE; }
+    [data-theme="dark"] .diagram-box svg text[fill="#B45309"] { fill: #FCD34D; }
+
+    /* Diagrams */
+    .diagram-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      margin: 14px 0;
+      overflow-x: auto;
+    }
+    .diagram-box svg { display: block; margin: 0 auto; max-width: 100%; height: auto; }
+    .diagram-caption { text-align: center; font-size: 0.78rem; color: var(--muted); margin-top: 8px; }
+
+    /* Expandable API Cards */
+    .api-filter-bar { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 16px; }
+    .chip {
+      padding: 5px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.76rem;
+      font-weight: 650;
+      cursor: pointer;
+    }
+    .chip.active { background: var(--primary); color: #FFFFFF; border-color: var(--primary); }
+
+    .api-card {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin-bottom: 12px;
+      background: var(--card);
+      overflow: hidden;
+      transition: border-color 0.15s ease;
+    }
+    .api-card:hover { border-color: var(--primary); }
+    .api-summary {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 16px;
+      cursor: pointer;
+      user-select: none;
+      background: var(--bg);
+      flex-wrap: wrap;
+    }
+    .api-path {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-weight: 700;
+      font-size: 0.88rem;
+      color: var(--text);
+    }
+    .api-desc-short { font-size: 0.82rem; color: var(--muted); flex: 1; min-width: 180px; }
+    .api-chevron { margin-left: auto; font-size: 0.85rem; color: var(--muted); transition: transform 0.2s ease; }
+    .api-card.open .api-chevron { transform: rotate(180deg); }
+    .api-body { display: none; padding: 18px 20px; border-top: 1px solid var(--border); }
+    .api-card.open .api-body { display: block; }
+    .api-meta-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .api-meta-item {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 8px 11px;
+      font-size: 0.8rem;
+    }
+    .api-meta-item span { display: block; font-size: 0.68rem; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+
+    /* Scenario Cards */
+    .scenario-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
+    .scenario-card {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      background: var(--bg);
+      border-left: 4px solid var(--accent);
+    }
+    .scenario-card h4 { margin: 0 0 8px; font-size: 0.92rem; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .scenario-card p { font-size: 0.82rem; margin: 4px 0; }
+
+    /* Filter Hidden */
+    .hidden-by-filter { display: none !important; }
+
+    /* Footer */
+    .doc-footer {
+      text-align: center;
+      padding: 24px;
+      color: var(--muted);
+      font-size: 0.82rem;
+    }
+
+    /* Responsive */
+    @media (max-width: 980px) {
+      .sidebar { transform: translateX(-100%); }
+      .sidebar.open { transform: translateX(0); box-shadow: 0 0 50px rgba(0,0,0,0.45); }
+      .topbar { left: 0; }
+      .menu-btn { display: inline-flex; }
+      .main { margin-left: 0; padding: calc(var(--topbar-h) + 18px) 16px 48px; }
+      .hero { padding: 28px 22px; }
+      .section { padding: 20px 18px; }
+    }
+
+    /* Print Styles */
+    @media print {
+      .sidebar, .topbar, .api-filter-bar, .copy-btn { display: none !important; }
+      .main { margin-left: 0 !important; padding: 0 !important; max-width: 100% !important; }
+      .section { break-inside: avoid; box-shadow: none !important; border: 1px solid #CBD5E1; }
+      .api-body { display: block !important; }
+      body { background: #FFFFFF !important; color: #1E293B !important; }
+      .hero { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Sidebar Navigation -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-brand">
+      <h2>🔐 Sofiya Bangles Auth Spec</h2>
+      <p>Opaque Tokens • RBAC • OpenTelemetry</p>
+    </div>
+    <nav class="sidebar-nav" id="sidebarNav">
+      <div class="nav-group-label">Executive &amp; Architecture</div>
+      <a class="nav-link active" href="#overview"><span class="nav-dot" style="background:#4F46E5"></span>Overview</a>
+      <a class="nav-link" href="#dashboard"><span class="nav-dot" style="background:#10B981"></span>Implementation Status</a>
+      <a class="nav-link" href="#architecture"><span class="nav-dot" style="background:#7C3AED"></span>Project Architecture</a>
+      <a class="nav-link" href="#tech-stack"><span class="nav-dot" style="background:#06B6D4"></span>Technology Stack</a>
+      <a class="nav-link" href="#folder-structure"><span class="nav-dot" style="background:#F59E0B"></span>Folder Structure</a>
+
+      <div class="nav-group-label">Core Security Design</div>
+      <a class="nav-link" href="#authentication"><span class="nav-dot" style="background:#4F46E5"></span>Authentication</a>
+      <a class="nav-link" href="#authorization"><span class="nav-dot" style="background:#7C3AED"></span>Authorization</a>
+      <a class="nav-link" href="#user-roles"><span class="nav-dot" style="background:#06B6D4"></span>User Roles</a>
+      <a class="nav-link" href="#token-lifecycle"><span class="nav-dot" style="background:#10B981"></span>Token Lifecycle</a>
+      <a class="nav-link" href="#database"><span class="nav-dot" style="background:#F59E0B"></span>Database Architecture</a>
+
+      <div class="nav-group-label">API Reference</div>
+      <a class="nav-link" href="#api-catalogue"><span class="nav-dot" style="background:#4F46E5"></span>API Catalogue</a>
+      <a class="nav-link" href="#signup-apis"><span class="nav-dot" style="background:#10B981"></span>Signup APIs</a>
+      <a class="nav-link" href="#login-apis"><span class="nav-dot" style="background:#0EA5E9"></span>Login APIs</a>
+      <a class="nav-link" href="#token-apis"><span class="nav-dot" style="background:#7C3AED"></span>Token APIs</a>
+      <a class="nav-link" href="#logout-apis"><span class="nav-dot" style="background:#EF4444"></span>Logout APIs</a>
+      <a class="nav-link" href="#profile-apis"><span class="nav-dot" style="background:#06B6D4"></span>Profile &amp; Session APIs</a>
+      <a class="nav-link" href="#password-apis"><span class="nav-dot" style="background:#F59E0B"></span>Password APIs</a>
+      <a class="nav-link" href="#admin-apis"><span class="nav-dot" style="background:#7C3AED"></span>Admin &amp; RBAC APIs</a>
+
+      <div class="nav-group-label">Tooling &amp; Verification</div>
+      <a class="nav-link" href="#swagger"><span class="nav-dot" style="background:#F59E0B"></span>Swagger Documentation</a>
+      <a class="nav-link" href="#postman"><span class="nav-dot" style="background:#10B981"></span>Postman Testing</a>
+      <a class="nav-link" href="#role-testing"><span class="nav-dot" style="background:#06B6D4"></span>Role-Based Testing (20)</a>
+      <a class="nav-link" href="#opentelemetry"><span class="nav-dot" style="background:#4F46E5"></span>OpenTelemetry</a>
+      <a class="nav-link" href="#security"><span class="nav-dot" style="background:#EF4444"></span>Security</a>
+      <a class="nav-link" href="#testing-results"><span class="nav-dot" style="background:#10B981"></span>Testing Results</a>
+      <a class="nav-link" href="#troubleshooting"><span class="nav-dot" style="background:#F59E0B"></span>Troubleshooting</a>
+      <a class="nav-link" href="#conclusion"><span class="nav-dot" style="background:#7C3AED"></span>Conclusion</a>
+    </nav>
+  </aside>
+
+  <!-- Fixed Top Toolbar -->
+  <header class="topbar">
+    <button class="menu-btn" id="menuBtn" aria-label="Toggle Menu">☰</button>
+    <div class="search-wrap">
+      <span class="search-icon">🔍</span>
+      <input type="search" id="globalSearch" placeholder="Search APIs, tables, roles, metrics, scenarios..." />
+    </div>
+    <div class="topbar-actions">
+      <button class="btn" id="toggleAllApis">↕ Expand All APIs</button>
+      <button class="btn" id="themeToggle">🌙 Dark Mode</button>
+      <button class="btn btn-primary" onclick="window.print()">🖨 Print / PDF</button>
+    </div>
+  </header>
+
+  <main class="main">
+
+    <!-- COVER HERO -->
+    <section class="hero" id="overview">
+      <div class="hero-badges">
+        <span class="hero-pill">SPEC v1.0</span>
+        <span class="hero-pill">NO JWT • 100% OPAQUE TOKENS</span>
+        <span class="hero-pill">RBAC: 5 ROLES / 28 PERMISSIONS</span>
+        <span class="hero-pill">OPENTELEMETRY INSTRUMENTED</span>
+        <span class="hero-pill">36/36 TESTS PASSING</span>
+      </div>
+      <h1>Authentication &amp; Authorization System</h1>
+      <p class="subtitle">
+        Opaque Token-Based Authentication, Role-Based Authorization (RBAC), Atomic Refresh Token Rotation,
+        Supabase PostgreSQL Persistence, and OpenTelemetry Observability — <strong>Sofiya Bangles Backend API (<code>apps/api</code>)</strong>.
+      </p>
+      <div class="hero-meta-grid">
+        <div class="hero-meta-card"><div class="lbl">Document Version</div><div class="val">1.0.0 (2026-12-21)</div></div>
+        <div class="hero-meta-card"><div class="lbl">Backend Runtime</div><div class="val">Node.js v24.22.1 • Express 5.3.0 • TS ESM</div></div>
+        <div class="hero-meta-card"><div class="lbl">Database Engine</div><div class="val">Supabase PostgreSQL (service_role)</div></div>
+        <div class="hero-meta-card"><div class="lbl">Auth Mechanism</div><div class="val">Opaque CSPRNG (SHA-256 Hashed)</div></div>
+        <div class="hero-meta-card"><div class="lbl">Password Hashing</div><div class="val">Argon2id (scrypt fallback on Node 22)</div></div>
+        <div class="hero-meta-card"><div class="lbl">Swagger UI Status</div><div class="val">NOT IMPLEMENTED (openapi.yaml provided)</div></div>
+      </div>
+    </section>
+
+    <!-- IMPLEMENTATION STATUS DASHBOARD -->
+    <section class="section" id="dashboard">
+      <div class="section-header">
+        <h2 class="section-title"><span class="sec-num">01</span>Implementation Status Dashboard</h2>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <span class="badge b-verified">GREEN = VERIFIED</span>
+          <span class="badge b-impl">BLUE = IMPLEMENTED</span>
+          <span class="badge b-partial">YELLOW = PARTIAL</span>
+          <span class="badge b-missing">RED = NOT IMPLEMENTED</span>
+          <span class="badge b-unverified">GREY = NOT VERIFIED</span>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-card indigo"><div class="kpi-num">36</div><div class="kpi-label">Registered /api/v1 Routes</div><div class="kpi-sub">+ 1 root /health redirect (37 total)</div></div>
+        <div class="kpi-card purple"><div class="kpi-num">24</div><div class="kpi-label">Auth &amp; RBAC Endpoints</div><div class="kpi-sub">18 auth/signup/session + 6 admin/RBAC</div></div>
+        <div class="kpi-card cyan"><div class="kpi-num">11</div><div class="kpi-label">Protected Resource Routes</div><div class="kpi-sub">6 seller routes + 5 admin log routes</div></div>
+        <div class="kpi-card green"><div class="kpi-num">12</div><div class="kpi-label">Database Tables</div><div class="kpi-sub">9 auth/RBAC + 3 observability tables</div></div>
+        <div class="kpi-card amber"><div class="kpi-num">5 / 28</div><div class="kpi-label">Roles / Permissions</div><div class="kpi-sub">USER, BUYER, SELLER, ADMIN, SUPER_ADMIN</div></div>
+        <div class="kpi-card indigo"><div class="kpi-num">5 + 4</div><div class="kpi-label">Middleware / Limiters</div><div class="kpi-sub">5 auth/RBAC guards + 4 auth rate limiters</div></div>
+        <div class="kpi-card green"><div class="kpi-num">36 / 36</div><div class="kpi-label">Automated Tests Passing</div><div class="kpi-sub">8 suites (InMemory repo mocks)</div></div>
+        <div class="kpi-card red"><div class="kpi-num">6</div><div class="kpi-label">Missing / Pending Items</div><div class="kpi-sub">Swagger UI, email/SMS, Redis, etc.</div></div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Capability</th><th>Status</th><th>Verification Basis</th><th>Notes</th></tr></thead>
+          <tbody>
+            <tr><td>Opaque Access Tokens (256-bit CSPRNG, SHA-256)</td><td><span class="badge b-verified">IMPLEMENTED AND VERIFIED</span></td><td>AUTOMATED TESTED</td><td>15m TTL (`900s`), raw token returned once</td></tr>
+            <tr><td>Opaque Refresh Tokens + Atomic Rotation + Reuse Detection</td><td><span class="badge b-verified">IMPLEMENTED AND VERIFIED</span></td><td>AUTOMATED TESTED</td><td>7d TTL (`604800s`), PG RPC `FOR UPDATE` + family revocation</td></tr>
+            <tr><td>Argon2id Password Hashing (+ scrypt fallback)</td><td><span class="badge b-verified">IMPLEMENTED AND VERIFIED</span></td><td>AUTOMATED TESTED</td><td>Native `crypto.argon2` on Node 24; `Dockerfile` still on Node 22</td></tr>
+            <tr><td>Role-Based Signup (`USER`, `BUYER`, `SELLER`)</td><td><span class="badge b-verified">IMPLEMENTED AND VERIFIED</span></td><td>AUTOMATED TESTED</td><td>Blocks `ADMIN`/`SUPER_ADMIN` &amp; field injection (`403`)</td></tr>
+            <tr><td>Admin Bootstrap &amp; Invitation Provisioning</td><td><span class="badge b-verified">IMPLEMENTED AND VERIFIED</span></td><td>AUTOMATED TESTED</td><td>One-time `X-Bootstrap-Secret` + single-use invite hashes</td></tr>
+            <tr><td>Session Listing &amp; Single-Session Revocation</td><td><span class="badge b-impl">IMPLEMENTED</span></td><td>CODE INSPECTION</td><td>`GET /sessions`, `DELETE /sessions/:sessionId`</td></tr>
+            <tr><td>OpenTelemetry Spans &amp; Exact Metrics</td><td><span class="badge b-impl">IMPLEMENTED</span></td><td>CODE INSPECTION</td><td>SDK disabled during `NODE_ENV=test`; collector export pending</td></tr>
+            <tr><td>Cookie Transport + Double-Submit CSRF Guard</td><td><span class="badge b-impl">IMPLEMENTED</span></td><td>CODE INSPECTION</td><td>Disabled by default (`AUTH_USE_COOKIES=false`)</td></tr>
+            <tr><td>Live Supabase PostgreSQL RPC Execution</td><td><span class="badge b-unverified">NOT VERIFIED</span></td><td>NOT TESTED</td><td>Migration SQL written; live DB run pending `supabase start`</td></tr>
+            <tr><td>Password Reset Email Delivery</td><td><span class="badge b-partial">PARTIALLY IMPLEMENTED</span></td><td>CODE INSPECTION</td><td>DB reset tokens work; SMTP sender not integrated</td></tr>
+            <tr><td>Email / Phone Verification Endpoints &amp; Delivery</td><td><span class="badge b-missing">NOT IMPLEMENTED</span></td><td>CODE INSPECTION</td><td>Columns &amp; env flags exist; verification APIs missing</td></tr>
+            <tr><td>Swagger UI (`/api-docs`) Mounted in Express</td><td><span class="badge b-missing">NOT IMPLEMENTED</span></td><td>CODE INSPECTION</td><td>Standalone `docs/auth/openapi.yaml` generated</td></tr>
+            <tr><td>Role/Permission CRUD APIs &amp; Redis Rate Limiter</td><td><span class="badge b-missing">NOT IMPLEMENTED</span></td><td>CODE INSPECTION</td><td>Static matrix + SQL seed; in-memory rate limit store</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- PROJECT OVERVIEW & HIGH-LEVEL ARCHITECTURE -->
+    <section class="section" id="architecture">
+      <div class="section-header">
+        <h2 class="section-title"><span class="sec-num">02</span>Project Overview &amp; Architecture</h2>
+        <span class="badge b-verified">NO JWT ARCHITECTURE</span>
+      </div>
+      <p>
+        The Sofiya Bangles Authentication &amp; Authorization module secures the central Express 5 REST API (<code>apps/api</code>).
+        It enforces <strong>Zero-Trust, stateful, revocable opaque token authentication</strong> combined with <strong>Role-Based Access Control (RBAC)</strong>,
+        <strong>permission-based checks</strong>, and <strong>multi-tenant resource ownership verification</strong>.
+      </p>
+
+      <div class="card-grid">
+        <div class="info-card">
+          <h4>🎯 Why Authentication Matters</h4>
+          <p>Verifies <em>who</em> the caller is before granting access to profiles, sessions, seller inventory/sales, or administrative operations. Prevents impersonation via Argon2id hashing and brute-force lockouts.</p>
+        </div>
+        <div class="info-card">
+          <h4>🛡 Why Authorization Matters</h4>
+          <p>Enforces <em>what</em> an authenticated identity is allowed to do via server-side RBAC, granular permission codes, and store/session ownership checks — never trusting client-supplied roles.</p>
+        </div>
+        <div class="info-card">
+          <h4>🔑 Why Opaque Tokens?</h4>
+          <p>Tokens are pure 256-bit random strings (<code>sb_at_...</code>, <code>sb_rt_...</code>) carrying zero claims. SHA-256 hashes stored in PostgreSQL enable instant revocation on logout, password change, role change, or token reuse detection.</p>
+        </div>
+        <div class="info-card">
+          <h4>🚫 Why JWT Is NOT Used</h4>
+          <p>JWTs embed readable claims (ID, email, role) and cannot be instantaneously revoked without maintaining server-side blocklists anyway. This codebase uses zero JWT access/refresh tokens and zero <code>supabase.auth.*</code> sessions.</p>
+        </div>
+      </div>
+
+      <h3>High-Level System Architecture</h3>
+      <div class="diagram-box">
+        <svg viewBox="0 0 980 230" width="960" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="High-level opaque auth architecture">
+          <defs>
+            <linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#4F46E5"/><stop offset="100%" stop-color="#7C3AED"/></linearGradient>
+            <linearGradient id="g2" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#06B6D4"/><stop offset="100%" stop-color="#0EA5E9"/></linearGradient>
+            <linearGradient id="g3" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#10B981"/><stop offset="100%" stop-color="#059669"/></linearGradient>
+            <linearGradient id="g4" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#F59E0B"/><stop offset="100%" stop-color="#D97706"/></linearGradient>
+            <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#64748B"/></marker>
+          </defs>
+          <!-- Nodes -->
+          <rect x="16" y="70" width="140" height="86" rx="14" fill="url(#g2)"/>
+          <text x="86" y="106" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">Client Apps</text>
+          <text x="86" y="126" text-anchor="middle" fill="#E0F2FE" font-size="11">Web / Mobile / cURL</text>
+          <text x="86" y="142" text-anchor="middle" fill="#E0F2FE" font-size="10">Bearer sb_at_...</text>
+
+          <rect x="200" y="70" width="146" height="86" rx="14" fill="url(#g1)"/>
+          <text x="273" y="102" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">Express API</text>
+          <text x="273" y="120" text-anchor="middle" fill="#E0E7FF" font-size="10">Helmet • CORS • Zod</text>
+          <text x="273" y="136" text-anchor="middle" fill="#E0E7FF" font-size="10">Rate Limit • RequestID</text>
+
+          <rect x="390" y="70" width="150" height="86" rx="14" fill="url(#g1)"/>
+          <text x="465" y="102" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">Auth &amp; RBAC MW</text>
+          <text x="465" y="120" text-anchor="middle" fill="#E0E7FF" font-size="10">SHA-256 Hash Lookup</text>
+          <text x="465" y="136" text-anchor="middle" fill="#E0E7FF" font-size="10">Role • Perm • Owner</text>
+
+          <rect x="584" y="70" width="160" height="86" rx="14" fill="url(#g3)"/>
+          <text x="664" y="100" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">Supabase PG</text>
+          <text x="664" y="118" text-anchor="middle" fill="#D1FAE5" font-size="10">service_role ONLY</text>
+          <text x="664" y="134" text-anchor="middle" fill="#D1FAE5" font-size="10">9 Auth + 3 Log Tables</text>
+          <text x="664" y="148" text-anchor="middle" fill="#D1FAE5" font-size="9">Atomic RPC (FOR UPDATE)</text>
+
+          <rect x="788" y="34" width="174" height="72" rx="14" fill="url(#g4)"/>
+          <text x="875" y="64" text-anchor="middle" fill="#fff" font-size="12.5" font-weight="700">OpenTelemetry</text>
+          <text x="875" y="81" text-anchor="middle" fill="#FEF3C7" font-size="10">Spans • 8 Auth Metrics</text>
+          <text x="875" y="96" text-anchor="middle" fill="#FEF3C7" font-size="9">Sanitized Attrs Only</text>
+
+          <rect x="788" y="126" width="174" height="72" rx="14" fill="#1E293B"/>
+          <text x="875" y="156" text-anchor="middle" fill="#fff" font-size="12.5" font-weight="700">Pino + Audit Logs</text>
+          <text x="875" y="173" text-anchor="middle" fill="#CBD5E1" font-size="10">Immutable audit_logs</text>
+          <text x="875" y="188" text-anchor="middle" fill="#CBD5E1" font-size="9">&amp; security_events</text>
+
+          <!-- Arrows -->
+          <line x1="156" y1="113" x2="196" y2="113" stroke="#64748B" stroke-width="2.5" marker-end="url(#arr)"/>
+          <line x1="346" y1="113" x2="386" y2="113" stroke="#64748B" stroke-width="2.5" marker-end="url(#arr)"/>
+          <line x1="540" y1="113" x2="580" y2="113" stroke="#64748B" stroke-width="2.5" marker-end="url(#arr)"/>
+          <path d="M 465 70 L 465 46 L 784 68" fill="none" stroke="#F59E0B" stroke-width="2" stroke-dasharray="5,4" marker-end="url(#arr)"/>
+          <path d="M 664 156 L 664 182 L 784 164" fill="none" stroke="#64748B" stroke-width="2" stroke-dasharray="5,4" marker-end="url(#arr)"/>
+          <text x="615" y="38" text-anchor="middle" fill="#B45309" font-size="10" font-weight="600">OTel traces &amp; counters (no credentials)</text>
+        </svg>
+        <div class="diagram-caption">Figure 1: Request, opaque token verification, PostgreSQL persistence, and observability pipeline.</div>
+      </div>
+    </section>
+
+    <!-- TECHNOLOGY STACK -->
+    <section class="section" id="tech-stack">
+      <div class="section-header">
+        <h2 class="section-title"><span class="sec-num">03</span>Technology Stack (Exact Discovered Versions)</h2>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Category</th><th>Technology</th><th>Installed Version</th><th>Purpose</th><th>Primary Files</th><th>Status</th></tr></thead>
+          <tbody>
+            <tr><td>Runtime</td><td>Node.js (local) / Docker</td><td><code>v24.22.1</code> (engine <code>&gt;=22</code>)</td><td>ES Modules runtime + built-in <code>crypto.argon2</code></td><td><code>package.json</code>, <code>apps/api/Dockerfile</code></td><td><span class="badge b-verified">VERIFIED</span></td></tr>
+            <tr><td>Language</td><td>TypeScript</td><td><code>7.0.2</code> (API) / <code>5.9.0</code> (root)</td><td>Strict ESM typing &amp; build</td><td><code>apps/api/tsconfig.json</code></td><td><span class="badge b-verified">VERIFIED</span></td></tr>
+            <tr><td>Framework</td><td>Express</td><td><code>5.3.0</code></td><td>REST API routing &amp; middleware pipeline</td><td><code>apps/api/src/app.ts</code></td><td><span class="badge b-verified">VERIFIED</span></td></tr>
+            <tr><td>Validation</td><td>Zod</td><td><code>4.6.7</code></td><td>Strict input &amp; env schema validation</td><td><code>auth.validation.ts</code>, <code>env.ts</code></td><td><span class="badge b-verified">VERIFIED</span></td></tr>
+            <tr><td>Password Hashing</td><td>Node <code>crypto.argon2</code> / <code>scrypt</code></td><td>Built-in (zero npm dep)</td><td>PHC-formatted Argon2id (+ scrypt fallback)</td><td><code>auth.crypto.ts</code></td><td><span class="badge b-verified">VERIFIED</span></td></tr>
+            <tr><td>Token Crypto</td><td>Node <code>node:crypto</code></td><td>Built-in (zero npm dep)</td><td>256-bit CSPRNG, SHA-256, <code>timingSafeEqual</code></td><td><code>auth.crypto.ts</code></td><td><span class="badge b-verified">VERIFIED</span></td></tr>
+            <tr><td>Security Headers</td><td>Helmet / CORS</td><td><code>8.3.0</code> / <code>2.8.6</code></td><td>HTTP hardening &amp; origin control</td><td><code>apps/api/src/app.ts</code></td><td><span class="badge b-verified">VERIFIED</span></td></tr>
+            <tr><td>Rate Limiting</td><td>express-rate-limit</td><td><code>8.7.4</code></td><td>Global + auth-specific request throttling</td><td><code>auth.rateLimit.ts</code>, <code>app.ts</code></td><td><span class="badge b-impl">IMPLEMENTED</span></td></tr>
+            <tr><td>Database Client</td><td>@supabase/supabase-js</td><td><code>2.119.0</code></td><td>PostgREST &amp; RPC via <code>service_role</code> only</td><td><code>supabase.ts</code>, <code>auth.repository.ts</code></td><td><span class="badge b-impl">IMPLEMENTED</span></td></tr>
+            <tr><td>Database CLI</td><td>Supabase CLI</td><td><code>^2.0.0</code> (root spec)</td><td>Local PostgreSQL &amp; SQL migrations</td><td><code>supabase/config.toml</code>, <code>migrations/</code></td><td><span class="badge b-unverified">NOT VERIFIED</span></td></tr>
+            <tr><td>OpenTelemetry</td><td><code>@opentelemetry/sdk-node</code></td><td><code>0.301.2</code></td><td>NodeSDK tracing &amp; metrics bootstrap</td><td><code>src/telemetry/otel.ts</code></td><td><span class="badge b-impl">IMPLEMENTED</span></td></tr>
+            <tr><td>OTel API &amp; SemConv</td><td><code>api</code> / <code>resources</code> / <code>semconv</code></td><td><code>1.10.0</code> / <code>3.1.1</code> / <code>1.45.0</code></td><td>Custom auth spans, meters, resource attrs</td><td><code>otel.ts</code>, <code>auth.telemetry.ts</code></td><td><span class="badge b-impl">IMPLEMENTED</span></td></tr>
+            <tr><td>OTel Instrumentations</td><td><code>http</code> / <code>express</code> / <code>pg</code></td><td><code>0.301.2</code> / <code>0.73.0</code> / <code>0.78.0</code></td><td>Auto-instrumentation (headers &amp; SQL redacted)</td><td><code>src/telemetry/otel.ts</code></td><td><span class="badge b-impl">IMPLEMENTED</span></td></tr>
+            <tr><td>Logging</td><td>Pino / pino-http / pino-pretty</td><td><code>10.4.0</code> / <code>11.0.0</code> / <code>13.2.0</code></td><td>Structured JSON logs &amp; secret redaction</td><td><code>src/logging/core/logger.ts</code></td><td><span class="badge b-verified">VERIFIED</span></td></tr>
+            <tr><td>Device Parsing</td><td>ua-parser-js</td><td><code>2.0.10</code></td><td>Browser/OS extraction for sessions &amp; logs</td><td><code>userAgentParser.ts</code></td><td><span class="badge b-verified">VERIFIED</span></td></tr>
+            <tr><td>Env Loader</td><td>dotenv</td><td><code>18.0.10</code></td><td>Loads <code>.env</code> outside test mode</td><td><code>src/config/env.ts</code></td><td><span class="badge b-verified">VERIFIED</span></td></tr>
+            <tr><td>Test Runner</td><td>tsx + node:test + supertest</td><td><code>4.23.15</code> / built-in / <code>7.3.2</code></td><td>Unit, integration &amp; security HTTP tests</td><td><code>apps/api/tests/</code></td><td><span class="badge b-verified">VERIFIED</span></td></tr>
+            <tr><td>Swagger / OpenAPI</td><td>Not Installed</td><td>—</td><td>No runtime Swagger UI configured</td><td><code>docs/auth/openapi.yaml</code> (static)</td><td><span class="badge b-missing">NOT IMPLEMENTED</span></td></tr>
+            <tr><td>Postman</td><td>Collection v2.1 + Env JSON</td><td>v2.1.0 schema</td><td>Manual &amp; automated API testing</td><td><code>docs/auth/postman_*.json</code></td><td><span class="badge b-verified">GENERATED</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- DIRECTORY STRUCTURE -->
+    <section class="section" id="folder-structure">
+      <div class="section-header">
+        <h2 class="section-title"><span class="sec-num">04</span>Actual Project Directory Structure</h2>
+      </div>
+      <div class="tree"><span class="dir">sofiya_bangles/</span>
+├── .env.example                               <span class="cmt"># Auth TTLs, lockout, cookie/CSRF, bootstrap secret templates</span>
+├── <span class="dir">apps/api/</span>
+│   ├── Dockerfile                             <span class="cmt"># node:22-alpine multi-stage build (non-root runner)</span>
+│   ├── package.json                           <span class="cmt"># Express 5, Supabase JS, OTel, Pino, Zod</span>
+│   ├── <span class="dir">src/</span>
+│   │   ├── server.ts                          <span class="cmt"># Imports otel.ts FIRST, boots Express, graceful shutdown</span>
+│   │   ├── app.ts                             <span class="cmt"># Middleware stack, CORS, Helmet, global rate limit</span>
+│   │   ├── <span class="dir">config/</span>
+│   │   │   ├── <span class="hl">env.ts</span>                         <span class="cmt"># Zod validation + Docker secret file resolver</span>
+│   │   │   └── <span class="hl">supabase.ts</span>                    <span class="cmt"># Admin service_role client (no supabase.auth calls)</span>
+│   │   ├── <span class="dir">telemetry/</span>
+│   │   │   └── <span class="hl">otel.ts</span>                        <span class="cmt"># OTel SDK, 8 auth metrics, header redaction</span>
+│   │   ├── <span class="dir">middleware/</span>
+│   │   │   ├── <span class="hl">authMiddleware.ts</span>              <span class="cmt"># Opaque Bearer/cookie verifier + CSRF guard</span>
+│   │   │   └── <span class="hl">rbacMiddleware.ts</span>              <span class="cmt"># requireRole, requirePermission, requireOwnership, verifyStoreAccess</span>
+│   │   ├── <span class="dir">modules/auth/</span>                      <span class="cmt"># &lt;-- CORE OPAQUE AUTHENTICATION MODULE</span>
+│   │   │   ├── <span class="hl">auth.constants.ts</span>              <span class="cmt"># 5 roles, 28 permissions, token prefixes</span>
+│   │   │   ├── <span class="hl">auth.types.ts</span>                  <span class="cmt"># Entities, SafeUserDTO, SafeSessionDTO, results</span>
+│   │   │   ├── <span class="hl">auth.crypto.ts</span>                 <span class="cmt"># Argon2id/scrypt, 256-bit CSPRNG, SHA-256, timingSafeEqual</span>
+│   │   │   ├── <span class="hl">auth.validation.ts</span>             <span class="cmt"># Zod .strict() schemas + email/phone normalization</span>
+│   │   │   ├── <span class="hl">auth.telemetry.ts</span>              <span class="cmt"># withAuthSpan, withAuthDbSpan, metric helpers</span>
+│   │   │   ├── <span class="hl">auth.cookies.ts</span>                <span class="cmt"># HttpOnly cookies + double-submit CSRF helpers</span>
+│   │   │   ├── <span class="hl">auth.rateLimit.ts</span>              <span class="cmt"># login/signup/refresh/reset rate limiters</span>
+│   │   │   ├── <span class="hl">auth.repository.ts</span>             <span class="cmt"># AuthRepository interface + Supabase RPC adapter</span>
+│   │   │   ├── <span class="hl">auth.service.ts</span>                <span class="cmt"># Business logic: signup, login, rotation, reset, admin</span>
+│   │   │   ├── <span class="hl">auth.controller.ts</span>             <span class="cmt"># HTTP controllers + privilege escalation guards</span>
+│   │   │   └── <span class="hl">auth.routes.ts</span>                 <span class="cmt"># 24 Express routes mounted at /api/v1/auth</span>
+│   │   ├── <span class="dir">modules/products/</span>                  <span class="cmt"># Seller/Admin RBAC-protected product routes</span>
+│   │   ├── <span class="dir">modules/inventory/</span>                 <span class="cmt"># Seller/Admin RBAC-protected inventory route</span>
+│   │   ├── <span class="dir">modules/sales/</span>                     <span class="cmt"># Seller/Admin RBAC-protected sales routes</span>
+│   │   ├── <span class="dir">modules/admin-logs/</span>                <span class="cmt"># ADMIN/SUPER_ADMIN observability query APIs</span>
+│   │   ├── <span class="dir">routes/</span>                            <span class="cmt"># index.ts (/api/v1 aggregator) + health.routes.ts</span>
+│   │   └── <span class="dir">logging/</span>                           <span class="cmt"># Pino logger, sanitizer, AsyncLocalStorage, DB queue</span>
+│   └── <span class="dir">tests/</span>
+│       ├── <span class="dir">helpers/</span><span class="hl">inMemoryAuthRepository.ts</span>    <span class="cmt"># Atomic in-memory repository mock</span>
+│       ├── <span class="dir">unit/</span><span class="hl">authCryptoAndValidation.test.ts</span>
+│       ├── <span class="dir">integration/</span><span class="hl">opaqueAuth.test.ts</span>     <span class="cmt"># Scenarios A–O + all 5 roles</span>
+│       └── <span class="dir">integration/</span>loggingObservability.test.ts
+├── <span class="dir">supabase/migrations/</span>
+│   ├── 20261115023943_initial_platform_schema.sql      <span class="cmt"># Empty placeholder file</span>
+│   ├── 20261129074503_sofiya_bangles_schema.sql        <span class="cmt"># Empty placeholder file</span>
+│   ├── 20261129155000_logging_observability_schema.sql <span class="cmt"># application_logs, audit_logs, security_events</span>
+│   └── <span class="hl">20261221070000_opaque_auth_rbac_schema.sql</span>      <span class="cmt"># 9 auth/RBAC tables + 5 RPC tx functions + RLS</span>
+└── <span class="dir">docs/auth/</span>
+    ├── README.md
+    ├── <span class="hl">API_IMPLEMENTATION_INVENTORY.md</span>
+    ├── <span class="hl">AUTHENTICATION_AUTHORIZATION_TECHNICAL_SPECIFICATION.html</span>
+    ├── <span class="hl">openapi.yaml</span>
+    ├── <span class="hl">postman_collection.json</span>
+    └── <span class="hl">postman_environment.json</span></div>
+    </section>
+
+    <!-- AUTHENTICATION IMPLEMENTATION -->
+    <section class="section" id="authentication">
+      <div class="section-header">
+        <h2 class="section-title"><span class="sec-num">05</span>Authentication Implementation Lifecycle</h2>
+        <span class="badge b-verified">VERIFIED VIA TESTS</span>
+      </div>
+
+      <h3>6.1 Signup Flow (Role-Based Public Registration)</h3>
+      <p>
+        Public signup endpoints are strictly limited to <code>USER</code>, <code>BUYER</code>, and <code>SELLER</code>.
+        Before Zod validation runs, <code>rejectPrivilegeEscalationFields()</code> inspects the body for forbidden keys
+        (<code>role</code>, <code>accountStatus</code>, <code>emailVerified</code>, <code>phoneVerified</code>, <code>passwordHash</code>, <code>isAdmin</code>, etc.)
+        and rejects attempts with <code>403 FORBIDDEN</code> plus a critical <code>PRIVILEGE_ESCALATION_ATTEMPT</code> audit/security log.
+      </p>
+      <ul>
+        <li><strong>Email normalization:</strong> <code>email.trim().toLowerCase()</code></li>
+        <li><strong>Phone normalization:</strong> strips spaces/dashes/parens and enforces E.164 regex <code>^\+[1-9][0-9]{7,14}$</code></li>
+        <li><strong>Password policy:</strong> 10–128 chars, ≥1 lowercase, ≥1 uppercase, ≥1 digit</li>
+        <li><strong>Hashing:</strong> Argon2id (<code>m=65536 KiB, t=3, p=1, tag=32 bytes, salt=16 bytes</code>) stored in PHC format; automatic fallback to <code>scrypt</code> (<code>N=32768, r=8, p=1</code>) on runtimes without <code>crypto.argon2</code></li>
+        <li><strong>Privileged provisioning:</strong> <code>ADMIN</code> &amp; <code>SUPER_ADMIN</code> public routes always return <code>403</code>. Provisioning uses one-time <code>POST /api/v1/auth/admin/bootstrap</code> (protected by <code>X-Bootstrap-Secret</code> when zero <code>SUPER_ADMIN</code> users exist) and single-use hashed invitations via <code>POST /api/v1/auth/admin/invitations</code>.</li>
+      </ul>
+
+      <h3>6.2 Login Sequence Diagram</h3>
+      <div class="diagram-box">
+        <svg viewBox="0 0 880 280" width="860" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Login sequence diagram">
+          <defs><marker id="sa" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="#4F46E5"/></marker></defs>
+          <!-- Lifelines -->
+          <rect x="40" y="14" width="120" height="36" rx="8" fill="#06B6D4"/><text x="100" y="37" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">Client</text>
+          <rect x="260" y="14" width="140" height="36" rx="8" fill="#4F46E5"/><text x="330" y="37" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">AuthService</text>
+          <rect x="490" y="14" width="130" height="36" rx="8" fill="#7C3AED"/><text x="555" y="37" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">auth.crypto</text>
+          <rect x="700" y="14" width="140" height="36" rx="8" fill="#10B981"/><text x="770" y="37" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">Supabase PG</text>
+          <line x1="100" y1="50" x2="100" y2="265" stroke="#94A3B8" stroke-dasharray="4,4"/>
+          <line x1="330" y1="50" x2="330" y2="265" stroke="#94A3B8" stroke-dasharray="4,4"/>
+          <line x1="555" y1="50" x2="555" y2="265" stroke="#94A3B8" stroke-dasharray="4,4"/>
+          <line x1="770" y1="50" x2="770" y2="265" stroke="#94A3B8" stroke-dasharray="4,4"/>
+          <!-- Messages -->
+          <line x1="100" y1="78" x2="324" y2="78" stroke="#4F46E5" stroke-width="2" marker-end="url(#sa)"/>
+          <text x="212" y="72" text-anchor="middle" fill="#1E293B" font-size="11">1. POST /login { email, password }</text>
+          <line x1="330" y1="106" x2="764" y2="106" stroke="#4F46E5" stroke-width="2" marker-end="url(#sa)"/>
+          <text x="547" y="100" text-anchor="middle" fill="#1E293B" font-size="11">2. findUserByEmail(normalized) &amp; check lockout/status</text>
+          <line x1="330" y1="138" x2="549" y2="138" stroke="#4F46E5" stroke-width="2" marker-end="url(#sa)"/>
+          <text x="440" y="132" text-anchor="middle" fill="#1E293B" font-size="11">3. verifyPassword (Argon2id / dummy timing defense)</text>
+          <line x1="330" y1="170" x2="549" y2="170" stroke="#4F46E5" stroke-width="2" marker-end="url(#sa)"/>
+          <text x="440" y="164" text-anchor="middle" fill="#1E293B" font-size="11">4. generate 256-bit sb_at_ / sb_rt_ + SHA-256 hash</text>
+          <line x1="330" y1="204" x2="764" y2="204" stroke="#4F46E5" stroke-width="2" marker-end="url(#sa)"/>
+          <text x="547" y="198" text-anchor="middle" fill="#1E293B" font-size="11">5. INSERT user_sessions + access_tokens(hash) + refresh_tokens(hash)</text>
+          <line x1="324" y1="238" x2="106" y2="238" stroke="#10B981" stroke-width="2" marker-end="url(#sa)"/>
+          <text x="215" y="232" text-anchor="middle" fill="#059669" font-size="11" font-weight="700">6. 200 OK { user, accessToken, refreshToken, 900, 604800 }</text>
+        </svg>
+        <div class="diagram-caption">Figure 2: Login flow — raw opaque tokens exist in memory only and are returned once; only SHA-256 digests hit PostgreSQL.</div>
+      </div>
+
+      <h3>6.3 Opaque Token Generation &amp; Hashing (Actual Source Code)</h3>
+      <pre><code>// apps/api/src/modules/auth/auth.crypto.ts
+export function generateOpaqueToken(prefix: string, bytes = OPAQUE_TOKEN_BYTES): string {
+  if (bytes &lt; 32) {
+    throw new Error('Opaque tokens require at least 32 bytes (256 bits) of CSPRNG randomness');
+  }
+  return `${prefix}${crypto.randomBytes(bytes).toString('base64url')}`;
+}
+
+export function hashOpaqueToken(rawToken: string): string {
+  return crypto.createHash('sha256').update(rawToken, 'utf8').digest('hex');
+}</code></pre>
+
+      <h3>6.4 Refresh Token Rotation &amp; Reuse Detection</h3>
+      <p>
+        <code>public.auth_rotate_refresh_token(...)</code> executes atomically inside PostgreSQL with a <code>FOR UPDATE</code> row lock.
+        Each refresh token belongs to a <code>token_family_id</code>. Presenting an already-rotated (<code>replaced_by_token_id IS NOT NULL</code>) or revoked token
+        immediately triggers <strong>reuse detection</strong>: every refresh token in that family is revoked, every access token on the session is revoked,
+        the session is marked <code>COMPROMISED</code>, and a <code>CRITICAL</code> <code>REFRESH_TOKEN_REUSE_DETECTED</code> security event is emitted.
+      </p>
+      <div class="diagram-box">
+        <svg viewBox="0 0 880 155" width="860" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Refresh token rotation diagram">
+          <defs><marker id="ra" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="#475569"/></marker></defs>
+          <rect x="20" y="30" width="170" height="68" rx="12" fill="#4F46E5"/>
+          <text x="105" y="58" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">RT1 (Family F1)</text>
+          <text x="105" y="76" text-anchor="middle" fill="#E0E7FF" font-size="10">Revoked on rotation</text>
+          <rect x="255" y="30" width="185" height="68" rx="12" fill="#10B981"/>
+          <text x="347" y="58" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">RT2 (Family F1)</text>
+          <text x="347" y="76" text-anchor="middle" fill="#D1FAE5" font-size="10">Active • replaced RT1</text>
+          <rect x="515" y="30" width="170" height="68" rx="12" fill="#EF4444"/>
+          <text x="600" y="56" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">Replay of RT1!</text>
+          <text x="600" y="74" text-anchor="middle" fill="#FEE2E2" font-size="10">REUSE_DETECTED</text>
+          <rect x="735" y="20" width="130" height="90" rx="12" fill="#0F172A"/>
+          <text x="800" y="50" text-anchor="middle" fill="#FCA5A5" font-size="11" font-weight="700">Session Killed</text>
+          <text x="800" y="68" text-anchor="middle" fill="#CBD5E1" font-size="9.5">Family F1 revoked</text>
+          <text x="800" y="83" text-anchor="middle" fill="#CBD5E1" font-size="9.5">AT2 revoked</text>
+          <text x="800" y="98" text-anchor="middle" fill="#FCD34D" font-size="9">COMPROMISED</text>
+          <line x1="190" y1="64" x2="250" y2="64" stroke="#475569" stroke-width="2" marker-end="url(#ra)"/>
+          <line x1="440" y1="64" x2="510" y2="64" stroke="#EF4444" stroke-width="2" stroke-dasharray="5,3" marker-end="url(#ra)"/>
+          <line x1="685" y1="64" x2="730" y2="64" stroke="#EF4444" stroke-width="2" marker-end="url(#ra)"/>
+          <text x="440" y="132" text-anchor="middle" fill="#64748B" font-size="11">All checks &amp; updates occur atomically inside public.auth_rotate_refresh_token(...) with SELECT ... FOR UPDATE.</text>
+        </svg>
+        <div class="diagram-caption">Figure 3: Refresh token family rotation and automatic compromise containment on replay.</div>
+      </div>
+
+      <h3>6.5 Logout &amp; Session Management</h3>
+      <ul>
+        <li><code>POST /api/v1/auth/logout</code> — revokes the current <code>sessionId</code> and all access/refresh tokens attached to it (clears cookies if <code>AUTH_USE_COOKIES=true</code>).</li>
+        <li><code>POST /api/v1/auth/logout-all</code> — revokes every active session and token across all devices for the authenticated user.</li>
+        <li><code>GET /api/v1/auth/sessions</code> &amp; <code>DELETE /api/v1/auth/sessions/:sessionId</code> — lists sessions (safe DTOs with IP/device label) and lets users revoke only their own sessions (<code>SUPER_ADMIN</code> may override).</li>
+        <li><code>POST /api/v1/auth/change-password</code> &amp; <code>POST /api/v1/auth/reset-password</code> — automatically revoke all active sessions for the user.</li>
+      </ul>
+    </section>
+
+    <!-- AUTHORIZATION & ROLES -->
+    <section class="section" id="authorization">
+      <div class="section-header">
+        <h2 class="section-title"><span class="sec-num">06</span>Authorization Architecture (RBAC &amp; Ownership)</h2>
+        <span class="badge b-verified">LEAST PRIVILEGE</span>
+      </div>
+      <div class="card-grid">
+        <div class="info-card"><h4>🔐 Authentication ("Who are you?")</h4><p>Handled by <code>requireAuth</code> in <code>authMiddleware.ts</code>. Extracts Bearer/cookie opaque token, hashes with SHA-256, checks DB expiry, revocation, session status, user status, and loads current role + permissions.</p></div>
+        <div class="info-card"><h4>⚖ Authorization ("What can you do?")</h4><p>Handled by <code>requireRole(...)</code>, <code>requirePermission(...)</code>, <code>requireOwnership(...)</code>, and <code>verifyStoreAccess</code> in <code>rbacMiddleware.ts</code>. Every denial records <code>PERMISSION_DENIED</code> / <code>ACCESS_DENIED</code> + OTel counter.</p></div>
+      </div>
+
+      <h3 id="user-roles">Actual Configured Role &amp; Permission Matrix (28 Permissions)</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Permission Code</th><th>USER (10)</th><th>BUYER (20)</th><th>SELLER (30)</th><th>ADMIN (40)</th><th>SUPER_ADMIN (50)</th></tr></thead>
+          <tbody id="permMatrixBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TOKEN LIFETIME TIMELINE -->
+    <section class="section" id="token-lifecycle">
+      <div class="section-header">
+        <h2 class="section-title"><span class="sec-num">07</span>Token Lifetime Timeline (Configured Defaults)</h2>
+        <span class="badge b-impl">ACCESS 15m • REFRESH 7d</span>
+      </div>
+      <p>Configured via <code>ACCESS_TOKEN_TTL_SECONDS=900</code> (15 min) and <code>REFRESH_TOKEN_TTL_SECONDS=604800</code> (7 days) in <code>apps/api/src/config/env.ts</code>. Their expiration windows are <strong>completely independent</strong>.</p>
+      <div class="diagram-box">
+        <svg viewBox="0 0 920 175" width="900" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Token lifetime timeline">
+          <line x1="50" y1="82" x2="870" y2="82" stroke="#CBD5E1" stroke-width="5" stroke-linecap="round"/>
+          <line x1="50" y1="82" x2="310" y2="82" stroke="#10B981" stroke-width="5"/>
+          <line x1="310" y1="82" x2="430" y2="82" stroke="#F59E0B" stroke-width="5"/>
+          <line x1="430" y1="82" x2="680" y2="82" stroke="#4F46E5" stroke-width="5"/>
+          <line x1="680" y1="82" x2="870" y2="82" stroke="#EF4444" stroke-width="5"/>
+
+          <circle cx="50" cy="82" r="10" fill="#10B981"/>
+          <text x="50" y="55" text-anchor="middle" font-size="11" font-weight="700" fill="#059669">T = 00:00</text>
+          <text x="50" y="112" text-anchor="middle" font-size="10" fill="#1E293B">Login: AT1 + RT1</text>
+
+          <circle cx="195" cy="82" r="10" fill="#06B6D4"/>
+          <text x="195" y="55" text-anchor="middle" font-size="11" font-weight="700" fill="#0891B2">T = 00:10</text>
+          <text x="195" y="112" text-anchor="middle" font-size="10" fill="#1E293B">AT1 Valid (200 OK)</text>
+
+          <circle cx="310" cy="82" r="10" fill="#F59E0B"/>
+          <text x="310" y="55" text-anchor="middle" font-size="11" font-weight="700" fill="#D97706">T = 00:15</text>
+          <text x="310" y="112" text-anchor="middle" font-size="10" fill="#1E293B">AT1 Expires (401)</text>
+          <text x="310" y="128" text-anchor="middle" font-size="9" fill="#64748B">RT1 still active</text>
+
+          <circle cx="465" cy="82" r="10" fill="#4F46E5"/>
+          <text x="465" y="55" text-anchor="middle" font-size="11" font-weight="700" fill="#4F46E5">T = 00:16</text>
+          <text x="465" y="112" text-anchor="middle" font-size="10" fill="#1E293B">Refresh with RT1</text>
+          <text x="465" y="128" text-anchor="middle" font-size="9" fill="#64748B">AT2 (15m) + RT2 (7d) issued</text>
+
+          <circle cx="680" cy="82" r="10" fill="#EF4444"/>
+          <text x="680" y="55" text-anchor="middle" font-size="11" font-weight="700" fill="#DC2626">Old RT1 Reused</text>
+          <text x="680" y="112" text-anchor="middle" font-size="10" fill="#DC2626" font-weight="700">Family + Session</text>
+          <text x="680" y="128" text-anchor="middle" font-size="9" fill="#DC2626">COMPROMISED</text>
+
+          <circle cx="870" cy="82" r="10" fill="#64748B"/>
+          <text x="855" y="55" text-anchor="middle" font-size="11" font-weight="700" fill="#475569">T = 7 Days</text>
+          <text x="845" y="112" text-anchor="middle" font-size="10" fill="#1E293B">RT Expires (401)</text>
+          <text x="845" y="128" text-anchor="middle" font-size="9" fill="#64748B">Re-login required</text>
+        </svg>
+        <div class="diagram-caption">Figure 4: Independent Access Token (15m) and Refresh Token (7d) timelines.</div>
+      </div>
+    </section>
+
+    <!-- DATABASE ARCHITECTURE -->
+    <section class="section" id="database">
+      <div class="section-header">
+        <h2 class="section-title"><span class="sec-num">08</span>Database Architecture (Supabase PostgreSQL)</h2>
+        <span class="badge b-unverified">MIGRATION READY • LIVE DB UNVERIFIED</span>
+      </div>
+
+      <div class="callout warn">
+        <strong>⚠ Crucial RLS Architecture Note (Custom Opaque Tokens ≠ Supabase Auth JWTs)</strong>
+        Supabase RLS policies evaluate <code>auth.uid()</code> from Supabase Auth JWTs. Because this platform uses custom opaque tokens,
+        RLS <strong>cannot</strong> interpret them directly. Therefore, RLS is enabled with <strong>zero public policies</strong>, ALL privileges are revoked
+        from <code>PUBLIC</code>, <code>anon</code>, and <code>authenticated</code>, and only the trusted backend API using server-side <code>service_role</code>
+        (<code>SUPABASE_SECRET_KEY</code>) accesses auth tables and executes atomic <code>SECURITY DEFINER</code> RPC functions.
+      </div>
+
+      <h3>Entity-Relationship Diagram (Actual Migration Tables)</h3>
+      <div class="diagram-box">
+        <svg viewBox="0 0 940 310" width="920" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Database ER diagram">
+          <defs><marker id="fk" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="#4F46E5"/></marker></defs>
+          <!-- Row 1: roles, role_permissions, permissions -->
+          <rect x="20" y="18" width="160" height="72" rx="10" fill="#7C3AED"/><text x="100" y="42" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">roles</text><text x="100" y="60" text-anchor="middle" fill="#EDE9FE" font-size="10">PK id, UQ name</text><text x="100" y="75" text-anchor="middle" fill="#EDE9FE" font-size="10">hierarchy_level</text>
+          <rect x="235" y="18" width="180" height="72" rx="10" fill="#4F46E5"/><text x="325" y="42" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">role_permissions</text><text x="325" y="60" text-anchor="middle" fill="#E0E7FF" font-size="10">PK (role_id, permission_id)</text><text x="325" y="75" text-anchor="middle" fill="#E0E7FF" font-size="10">28 perms mapped</text>
+          <rect x="470" y="18" width="170" height="72" rx="10" fill="#06B6D4"/><text x="555" y="42" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">permissions</text><text x="555" y="60" text-anchor="middle" fill="#CFFAFE" font-size="10">PK id, UQ code</text><text x="555" y="75" text-anchor="middle" fill="#CFFAFE" font-size="10">resource, action</text>
+          <rect x="700" y="18" width="210" height="72" rx="10" fill="#0F172A"/><text x="805" y="42" text-anchor="middle" fill="#34D399" font-size="12" font-weight="700">audit_logs (+2 obs)</text><text x="805" y="60" text-anchor="middle" fill="#CBD5E1" font-size="10">append-only immutable</text><text x="805" y="75" text-anchor="middle" fill="#CBD5E1" font-size="10">actor_id, action, trace_id</text>
+
+          <!-- Row 2: users, user_sessions -->
+          <rect x="20" y="135" width="220" height="92" rx="10" fill="#1E293B"/><text x="130" y="159" text-anchor="middle" fill="#fff" font-size="12.5" font-weight="700">users</text><text x="130" y="177" text-anchor="middle" fill="#CBD5E1" font-size="10">PK id, UQ email, UQ phone_number</text><text x="130" y="192" text-anchor="middle" fill="#CBD5E1" font-size="10">password_hash, FK(role_id, role)</text><text x="130" y="207" text-anchor="middle" fill="#CBD5E1" font-size="10">account_status, failed_login_attempts</text>
+
+          <rect x="310" y="135" width="215" height="92" rx="10" fill="#0EA5E9"/><text x="417" y="159" text-anchor="middle" fill="#fff" font-size="12.5" font-weight="700">user_sessions</text><text x="417" y="177" text-anchor="middle" fill="#E0F2FE" font-size="10">PK id, FK user_id</text><text x="417" y="192" text-anchor="middle" fill="#E0F2FE" font-size="10">session_status, ip_address</text><text x="417" y="207" text-anchor="middle" fill="#E0F2FE" font-size="10">expires_at, revoked_at</text>
+
+          <!-- Row 2 right: access_tokens, refresh_tokens -->
+          <rect x="595" y="122" width="160" height="68" rx="10" fill="#10B981"/><text x="675" y="145" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">access_tokens</text><text x="675" y="162" text-anchor="middle" fill="#D1FAE5" font-size="9.5">UQ token_hash (SHA-256)</text><text x="675" y="176" text-anchor="middle" fill="#D1FAE5" font-size="9.5">FK user_id, session_id</text>
+
+          <rect x="595" y="210" width="200" height="78" rx="10" fill="#F59E0B"/><text x="695" y="233" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">refresh_tokens</text><text x="695" y="250" text-anchor="middle" fill="#FEF3C7" font-size="9.5">UQ token_hash, token_family_id</text><text x="695" y="264" text-anchor="middle" fill="#FEF3C7" font-size="9.5">FK replaced_by_token_id (self)</text><text x="695" y="278" text-anchor="middle" fill="#FEF3C7" font-size="9.5">FK user_id, session_id</text>
+
+          <!-- Bottom left: password_reset_tokens, admin_invitations -->
+          <rect x="20" y="248" width="200" height="52" rx="9" fill="#475569"/><text x="120" y="270" text-anchor="middle" fill="#fff" font-size="11.5" font-weight="700">password_reset_tokens</text><text x="120" y="286" text-anchor="middle" fill="#CBD5E1" font-size="9.5">FK user_id, UQ token_hash, used_at</text>
+          <rect x="255" y="248" width="200" height="52" rx="9" fill="#6366F1"/><text x="355" y="270" text-anchor="middle" fill="#fff" font-size="11.5" font-weight="700">admin_invitations</text><text x="355" y="286" text-anchor="middle" fill="#E0E7FF" font-size="9.5">email, role, UQ token_hash, invited_by</text>
+
+          <!-- Connectors -->
+          <line x1="180" y1="54" x2="230" y2="54" stroke="#4F46E5" stroke-width="2" marker-end="url(#fk)"/>
+          <line x1="470" y1="54" x2="420" y2="54" stroke="#4F46E5" stroke-width="2" marker-end="url(#fk)"/>
+          <line x1="100" y1="90" x2="100" y2="130" stroke="#4F46E5" stroke-width="2" marker-end="url(#fk)"/>
+          <line x1="240" y1="180" x2="305" y2="180" stroke="#4F46E5" stroke-width="2" marker-end="url(#fk)"/>
+          <line x1="525" y1="160" x2="590" y2="156" stroke="#4F46E5" stroke-width="2" marker-end="url(#fk)"/>
+          <line x1="525" y1="205" x2="590" y2="245" stroke="#4F46E5" stroke-width="2" marker-end="url(#fk)"/>
+          <line x1="120" y1="227" x2="120" y2="244" stroke="#4F46E5" stroke-width="2" marker-end="url(#fk)"/>
+          <line x1="200" y1="227" x2="310" y2="244" stroke="#4F46E5" stroke-width="1.5" stroke-dasharray="4,3" marker-end="url(#fk)"/>
+        </svg>
+        <div class="diagram-caption">Figure 5: Complete ER diagram for all 9 auth/RBAC tables + existing immutable observability tables.</div>
+      </div>
+
+      <h3>Safe Read-Only Verification Queries</h3>
+      <pre><code>-- Verify only 64-char SHA-256 hashes are stored (never raw tokens)
+SELECT id, user_id, session_id, left(token_hash, 12) AS hash_prefix, length(token_hash) AS len, expires_at, revoked_at
+FROM public.access_tokens ORDER BY created_at DESC LIMIT 10;
+
+-- Verify refresh token family rotation chain
+SELECT id, token_family_id, replaced_by_token_id, expires_at, revoked_at
+FROM public.refresh_tokens ORDER BY created_at DESC LIMIT 10;
+
+-- Verify PHC Argon2id / scrypt hash prefix (never raw password)
+SELECT id, email, role, account_status, left(password_hash, 22) AS algo_prefix
+FROM public.users ORDER BY created_at DESC LIMIT 10;</code></pre>
+      <p class="muted">Note: Empty placeholder migrations <code>20261115023943_initial_platform_schema.sql</code> and <code>20261129074503_sofiya_bangles_schema.sql</code> exist in <code>supabase/migrations/</code> with 0 bytes.</p>
+    </section>
+
+    <!-- COMPLETE API CATALOGUE & INTERACTIVE TESTING PANELS -->
+    <section class="section" id="api-catalogue">
+      <div class="section-header">
+        <h2 class="section-title"><span class="sec-num">09</span>Complete API Catalogue &amp; Interactive Testing Panels</h2>
+        <span class="badge b-verified">36 /api/v1 ROUTES • ZERO INVENTED</span>
+      </div>
+      <p>Click any endpoint below to expand headers, request payload, expected response, error codes, controller/service mapping, and Postman testing instructions.</p>
+      <div class="api-filter-bar" id="apiFilterBar">
+        <button class="chip active" data-cat="all">All (28 shown)</button>
+        <button class="chip" data-cat="signup">Signup (7)</button>
+        <button class="chip" data-cat="login">Login (1)</button>
+        <button class="chip" data-cat="token">Token (1)</button>
+        <button class="chip" data-cat="logout">Logout (2)</button>
+        <button class="chip" data-cat="profile">Profile &amp; Sessions (4)</button>
+        <button class="chip" data-cat="password">Password (3)</button>
+        <button class="chip" data-cat="admin">Admin &amp; RBAC (6)</button>
+        <button class="chip" data-cat="other">Seller/Logs/Health (4 groups)</button>
+      </div>
+      <div id="signup-apis"></div>
+      <div id="login-apis"></div>
+      <div id="token-apis"></div>
+      <div id="logout-apis"></div>
+      <div id="profile-apis"></div>
+      <div id="password-apis"></div>
+      <div id="admin-apis"></div>
+      <div id="apiList"></div>
+
+      <h3>Planned / NOT IMPLEMENTED Endpoints</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Planned Area</th><th>Expected Examples</th><th>Status</th><th>Notes</th></tr></thead>
+          <tbody>
+            <tr><td>Email &amp; Phone Verification</td><td><code>POST /auth/verify-email</code>, <code>POST /auth/verify-phone</code></td><td><span class="badge b-missing">NOT IMPLEMENTED</span></td><td>DB flags &amp; env switches exist; routes &amp; sender pending</td></tr>
+            <tr><td>Role / Permission Management</td><td><code>GET /roles</code>, <code>POST /roles</code>, <code>GET /permissions</code></td><td><span class="badge b-missing">NOT IMPLEMENTED</span></td><td>Seeded in SQL migration only</td></tr>
+            <tr><td>Buyer Storefront &amp; Orders</td><td><code>GET /products</code>, <code>/cart</code>, <code>/orders</code></td><td><span class="badge b-missing">NOT IMPLEMENTED</span></td><td>Permissions defined in RBAC matrix; routes pending</td></tr>
+            <tr><td>Swagger UI Endpoint</td><td><code>GET /api-docs</code></td><td><span class="badge b-missing">NOT IMPLEMENTED</span></td><td>Use standalone <code>docs/auth/openapi.yaml</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SWAGGER DOCUMENTATION -->
+    <section class="section" id="swagger">
+      <div class="section-header">
+        <h2 class="section-title"><span class="sec-num">10</span>Swagger / OpenAPI Documentation</h2>
+        <span class="badge b-missing">UI NOT IMPLEMENTED</span>
+      </div>
+      <div class="callout warn">
+        <strong>Swagger UI is NOT mounted in <code>apps/api</code>.</strong>
+        No <code>swagger-ui-express</code> or <code>swagger-jsdoc</code> dependency exists in <code>apps/api/package.json</code>. Do <em>not</em> expect a live <code>/api-docs</code> URL until added.
+      </div>
+      <p>
+        A complete standalone <strong>OpenAPI 3.1.0</strong> specification generated directly from the real routes and Zod schemas is saved at
+        <code>docs/auth/openapi.yaml</code>. It uses the HTTP Bearer security scheme (<code>opaqueBearerAuth</code>) explicitly documenting opaque tokens (not JWT).
+      </p>
+      <p><strong>To enable interactive Swagger UI in <code>apps/api</code>:</strong> install <code>swagger-ui-express</code> and <code>yamljs</code> (plus types), load <code>docs/auth/openapi.yaml</code>, and mount <code>app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(spec))</code> in <code>apps/api/src/app.ts</code> (gated or protected in production). Click <strong>Authorize</strong>, paste an <code>sb_at_...</code> token, and test protected routes.</p>
+    </section>
+
+    <!-- POSTMAN TESTING -->
+    <section class="section" id="postman">
+      <div class="section-header">
+        <h2 class="section-title"><span class="sec-num">11</span>Postman Collection &amp; Environment</h2>
+        <span class="badge b-verified">FILES GENERATED</span>
+      </div>
+      <div class="card-grid">
+        <div class="info-card"><h4>📦 <code>docs/auth/postman_collection.json</code></h4><p>Postman v2.1 collection covering Health, Signup, Login/Refresh/Logout, Profile/Sessions/Password, Admin Provisioning/RBAC, and Seller/Admin Log routes. Includes automatic test scripts that capture <code>accessToken</code>, <code>refreshToken</code>, <code>sessionId</code>, <code>userId</code>, <code>inviteToken</code>, and <code>resetToken</code>.</p></div>
+        <div class="info-card"><h4>🌍 <code>docs/auth/postman_environment.json</code></h4><p>Pre-configured environment variables: <code>baseUrl</code> (<code>http://localhost:5000/api/v1</code>), <code>accessToken</code>, <code>refreshToken</code>, <code>userId</code>, <code>sessionId</code>, <code>superAdminAccessToken</code>, <code>adminAccessToken</code>, <code>bootstrapSecret</code>, <code>inviteToken</code>, <code>resetToken</code>, <code>storeId</code>.</p></div>
+      </div>
+    </section>
+
+    <!-- 20 ROLE-BASED TESTING SCENARIOS -->
+    <section class="section" id="role-testing">
+      <div class="section-header">
+        <h2 class="section-title"><span class="sec-num">12</span>End-to-End Testing Workflows (20 Scenarios)</h2>
+        <span class="badge b-verified">SCENARIOS 1–18 AUTOMATED</span>
+      </div>
+      <div class="scenario-grid" id="scenarioGrid"></div>
+    </section>
+
+    <!-- OPENTELEMETRY -->
+    <section class="section" id="opentelemetry">
+      <div class="section-header">
+        <h2 class="section-title"><span class="sec-num">13</span>OpenTelemetry Observability Integration</h2>
+        <span class="badge b-impl">IMPLEMENTED (otel.ts + auth.telemetry.ts)</span>
+      </div>
+      <p>Initialized on <strong>line 1</strong> of <code>apps/api/src/server.ts</code> (<code>import './telemetry/otel.js'</code>) before Express loads. Disabled automatically when <code>NODE_ENV=test</code> or <code>OTEL_ENABLED=false</code>.</p>
+      <div class="diagram-box">
+        <svg viewBox="0 0 920 110" width="900" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Telemetry pipeline">
+          <defs><marker id="ta" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="#4F46E5"/></marker></defs>
+          <rect x="10" y="25" width="115" height="58" rx="10" fill="#06B6D4"/><text x="67" y="58" text-anchor="middle" fill="#fff" font-size="11.5" font-weight="700">Client</text>
+          <rect x="155" y="25" width="135" height="58" rx="10" fill="#4F46E5"/><text x="222" y="50" text-anchor="middle" fill="#fff" font-size="11" font-weight="700">Express API</text><text x="222" y="66" text-anchor="middle" fill="#E0E7FF" font-size="9.5">HttpInstr (redacted)</text>
+          <rect x="320" y="25" width="140" height="58" rx="10" fill="#7C3AED"/><text x="390" y="50" text-anchor="middle" fill="#fff" font-size="11" font-weight="700">Auth MW</text><text x="390" y="66" text-anchor="middle" fill="#EDE9FE" font-size="9.5">auth.token.validate</text>
+          <rect x="490" y="25" width="140" height="58" rx="10" fill="#0EA5E9"/><text x="560" y="50" text-anchor="middle" fill="#fff" font-size="11" font-weight="700">RBAC MW</text><text x="560" y="66" text-anchor="middle" fill="#E0F2FE" font-size="9.5">auth.authorization.check</text>
+          <rect x="660" y="25" width="120" height="58" rx="10" fill="#10B981"/><text x="720" y="50" text-anchor="middle" fill="#fff" font-size="11" font-weight="700">Supabase PG</text><text x="720" y="66" text-anchor="middle" fill="#D1FAE5" font-size="9.5">auth.db.query</text>
+          <rect x="810" y="25" width="100" height="58" rx="10" fill="#F59E0B"/><text x="860" y="50" text-anchor="middle" fill="#fff" font-size="11" font-weight="700">OTLP</text><text x="860" y="66" text-anchor="middle" fill="#FEF3C7" font-size="9.5">Collector</text>
+          <line x1="125" y1="54" x2="150" y2="54" stroke="#4F46E5" stroke-width="2" marker-end="url(#ta)"/>
+          <line x1="290" y1="54" x2="315" y2="54" stroke="#4F46E5" stroke-width="2" marker-end="url(#ta)"/>
+          <line x1="460" y1="54" x2="485" y2="54" stroke="#4F46E5" stroke-width="2" marker-end="url(#ta)"/>
+          <line x1="630" y1="54" x2="655" y2="54" stroke="#4F46E5" stroke-width="2" marker-end="url(#ta)"/>
+          <line x1="780" y1="54" x2="805" y2="54" stroke="#4F46E5" stroke-width="2" marker-end="url(#ta)"/>
+        </svg>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Exact Metric Name</th><th>Type</th><th>Attributes</th><th>Purpose</th></tr></thead>
+          <tbody>
+            <tr><td><code>auth_login_total</code></td><td>Counter</td><td><code>outcome</code></td><td>Total login attempts</td></tr>
+            <tr><td><code>auth_login_failure_total</code></td><td>Counter</td><td><code>reason</code></td><td>Invalid credentials, lockouts, inactive accounts</td></tr>
+            <tr><td><code>auth_signup_total</code></td><td>Counter</td><td><code>role</code>, <code>outcome</code>, <code>reason?</code></td><td>Signup registrations &amp; failures by role</td></tr>
+            <tr><td><code>auth_token_refresh_total</code></td><td>Counter</td><td><code>outcome</code>, <code>reason?</code></td><td>Rotations, expired tokens, reuse attacks</td></tr>
+            <tr><td><code>auth_token_validation_failure_total</code></td><td>Counter</td><td><code>reason</code></td><td>Missing, expired, revoked, CSRF failure</td></tr>
+            <tr><td><code>auth_authorization_failure_total</code></td><td>Counter</td><td><code>reason</code>, <code>role?</code></td><td>RBAC, permission, ownership, store denials</td></tr>
+            <tr><td><code>auth_request_duration</code></td><td>Histogram (ms)</td><td><code>auth.operation</code>, <code>auth.outcome</code></td><td>Auth operation latency</td></tr>
+            <tr><td><code>auth_db_operation_duration_ms</code></td><td>Histogram (ms)</td><td><code>db.operation</code>, <code>db.table</code>, <code>auth.outcome</code></td><td>Auth database call latency</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="muted"><strong>Spans:</strong> <code>auth.signup</code>, <code>auth.login</code>, <code>auth.token.validate</code>, <code>auth.token.refresh</code>, <code>auth.token.revoke</code>, <code>auth.logout</code>, <code>auth.authorization.check</code>, <code>auth.db.query</code>, <code>auth.password.change</code>, <code>auth.password.forgot</code>, <code>auth.password.reset</code>, <code>auth.admin.provision</code>.</p>
+    </section>
+
+    <!-- SECURITY -->
+    <section class="section" id="security">
+      <div class="section-header">
+        <h2 class="section-title"><span class="sec-num">14</span>Security Controls &amp; Gaps</h2>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Control</th><th>Status</th><th>Implementation Detail</th></tr></thead>
+          <tbody>
+            <tr><td>Password Hashing (Argon2id / scrypt)</td><td><span class="badge b-verified">VERIFIED</span></td><td><code>auth.crypto.ts</code> PHC format, unique random salt, <code>timingSafeEqual</code></td></tr>
+            <tr><td>Timing Side-Channel Defense</td><td><span class="badge b-verified">VERIFIED</span></td><td><code>verifyDummyPassword()</code> runs on non-existent email logins</td></tr>
+            <tr><td>Opaque Token Hashing (SHA-256)</td><td><span class="badge b-verified">VERIFIED</span></td><td>256-bit CSPRNG, only hex digest persisted in PostgreSQL</td></tr>
+            <tr><td>Refresh Token Reuse Detection</td><td><span class="badge b-verified">VERIFIED</span></td><td>Revokes entire <code>token_family_id</code> + marks session <code>COMPROMISED</code></td></tr>
+            <tr><td>Brute-Force Lockout</td><td><span class="badge b-verified">VERIFIED</span></td><td><code>AUTH_MAX_FAILED_LOGIN_ATTEMPTS=5</code>, 15m lock window</td></tr>
+            <tr><td>Privilege Escalation Prevention</td><td><span class="badge b-verified">VERIFIED</span></td><td>Zod <code>.strict()</code> + forbidden key check + blocked admin signup</td></tr>
+            <tr><td>Log &amp; Telemetry Secret Redaction</td><td><span class="badge b-verified">VERIFIED</span></td><td>Pino redact paths, sanitizer regex, OTel attribute allowlist</td></tr>
+            <tr><td>Immutable Audit Logging</td><td><span class="badge b-impl">IMPLEMENTED</span></td><td>PostgreSQL trigger <code>trg_audit_logs_immutable</code> blocks UPDATE/DELETE</td></tr>
+            <tr><td>Cookie CSRF Protection</td><td><span class="badge b-impl">IMPLEMENTED</span></td><td>Double-submit cookie verified via <code>timingSafeStringEqual</code> when cookies enabled</td></tr>
+            <tr><td>Redis Distributed Rate Limiting</td><td><span class="badge b-missing">NOT IMPLEMENTED</span></td><td>Currently in-memory <code>express-rate-limit</code> store</td></tr>
+            <tr><td>SMTP Email / SMS Delivery</td><td><span class="badge b-missing">NOT IMPLEMENTED</span></td><td>Needed for production verification &amp; reset delivery</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TESTING RESULTS -->
+    <section class="section" id="testing-results">
+      <div class="section-header">
+        <h2 class="section-title"><span class="sec-num">15</span>Automated Execution &amp; Verification Results</h2>
+        <span class="badge b-verified">36 / 36 PASSED</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Suite / Command</th><th>Result</th><th>Verification Type</th><th>Details</th></tr></thead>
+          <tbody>
+            <tr><td><code>pnpm --filter api typecheck</code></td><td><span class="badge b-verified">PASS (exit 0)</span></td><td>AUTOMATED TESTED</td><td>Strict TypeScript 7.0.2 check across <code>src/</code></td></tr>
+            <tr><td><code>pnpm --filter api build</code></td><td><span class="badge b-verified">PASS (exit 0)</span></td><td>AUTOMATED TESTED</td><td>Clean ESM compilation to <code>apps/api/dist/</code></td></tr>
+            <tr><td><code>Logging &amp; Observability Integration Suite</code></td><td><span class="badge b-verified">8 / 8 PASS</span></td><td>AUTOMATED TESTED</td><td>HTTP access logs, error sanitization, auth lifecycle, RBAC, abort handling</td></tr>
+            <tr><td><code>Opaque Token Auth &amp; RBAC Integration Suite</code></td><td><span class="badge b-verified">7 / 7 PASS</span></td><td>AUTOMATED TESTED</td><td>All 5 roles, scenarios A–O, rotation, reuse, lockout, bootstrap, reset</td></tr>
+            <tr><td><code>Opaque Auth Crypto &amp; Validation Unit Suite</code></td><td><span class="badge b-verified">5 / 5 PASS</span></td><td>AUTOMATED TESTED</td><td>Argon2id/scrypt, 256-bit entropy, SHA-256, normalization, RBAC matrix</td></tr>
+            <tr><td><code>Existing Unit Suites (Queue/Shutdown/IP/Sanitizer/UA)</code></td><td><span class="badge b-verified">16 / 16 PASS</span></td><td>AUTOMATED TESTED</td><td>Full regression pass</td></tr>
+            <tr><td>Live Supabase DB Migration &amp; RPC Execution</td><td><span class="badge b-unverified">NOT TESTED</span></td><td>NOT TESTED</td><td>Run <code>npx supabase start &amp;&amp; npx supabase db reset</code> locally</td></tr>
+            <tr><td>Swagger UI Runtime</td><td><span class="badge b-missing">NOT TESTED</span></td><td>NOT IMPLEMENTED</td><td>Swagger UI is not mounted in Express</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TROUBLESHOOTING -->
+    <section class="section" id="troubleshooting">
+      <div class="section-header">
+        <h2 class="section-title"><span class="sec-num">16</span>Troubleshooting &amp; Operational Notes</h2>
+      </div>
+      <div class="card-grid">
+        <div class="info-card"><h4>503 Database Not Configured</h4><p>Verify <code>SUPABASE_URL</code> and <code>SUPABASE_SECRET_KEY</code> are present in <code>.env</code> and valid.</p></div>
+        <div class="info-card"><h4>Role "USER" Not Seeded</h4><p>Execute <code>npx supabase db reset</code> or push <code>20261221070000_opaque_auth_rbac_schema.sql</code>.</p></div>
+        <div class="info-card"><h4>Node 22 vs Node 24 Hashing</h4><p>Node 24 uses native <code>crypto.argon2</code> (<code>$argon2id$</code>). Docker's <code>node:22-alpine</code> uses <code>scrypt</code> fallback cleanly.</p></div>
+        <div class="info-card"><h4>401 After Refresh / Role Change</h4><p>Expected: old access tokens are revoked atomically during refresh rotation, logout, password change, and role changes.</p></div>
+      </div>
+    </section>
+
+    <!-- CONCLUSION -->
+    <section class="section" id="conclusion">
+      <div class="section-header">
+        <h2 class="section-title"><span class="sec-num">17</span>Conclusion &amp; Next Steps</h2>
+      </div>
+      <p>The backend API (<code>apps/api</code>) now operates a <strong>fully opaque, revocable, transactionally rotated authentication &amp; RBAC architecture</strong> with zero JWT usage, backed by comprehensive automated tests (36/36 passing), immutable audit logging, and OpenTelemetry instrumentation.</p>
+      <p><strong>Recommended next steps before production launch:</strong> (1) Run migrations against a live Supabase instance and verify RPC transactions; (2) Wire an SMTP/SMS provider for email/phone verification &amp; password reset delivery; (3) Mount Swagger UI serving <code>docs/auth/openapi.yaml</code>; (4) Back <code>express-rate-limit</code> with Redis for horizontal scaling; (5) Upgrade <code>apps/api/Dockerfile</code> to <code>node:24-alpine</code> for native Argon2id inside containers.</p>
+    </section>
+
+    <footer class="doc-footer">
+      Generated from actual repository source inspection • Sofiya Bangles API • 2026-12-21 • Self-contained HTML5 / CSS3 / JS (No server required)
+    </footer>
+  </main>
+
+  <script>
+    // Role Permission Matrix Data (exact match to auth.constants.ts)
+    const ROLES = ['USER', 'BUYER', 'SELLER', 'ADMIN', 'SUPER_ADMIN'];
+    const ROLE_PERMS = {
+      USER: ['profile:read:own', 'profile:update:own', 'account:manage:own'],
+      BUYER: ['profile:read:own', 'profile:update:own', 'account:manage:own', 'products:browse', 'cart:manage:own', 'orders:create:own', 'orders:read:own'],
+      SELLER: ['profile:read:own', 'profile:update:own', 'account:manage:own', 'products:browse', 'products:create:own', 'products:manage:own', 'inventory:manage:own', 'orders:read:seller', 'sales:manage:own'],
+      ADMIN: ['profile:read:own', 'profile:update:own', 'account:manage:own', 'users:manage', 'buyers:manage', 'sellers:manage', 'products:browse', 'products:manage:all', 'inventory:manage:all', 'orders:read:all', 'sales:manage:all', 'platform:operate', 'admin:dashboard:view', 'logs:read', 'admin:invite'],
+      SUPER_ADMIN: ['profile:read:own', 'profile:update:own', 'account:manage:own', 'users:manage', 'buyers:manage', 'sellers:manage', 'products:browse', 'products:manage:all', 'inventory:manage:all', 'orders:read:all', 'sales:manage:all', 'platform:operate', 'admin:dashboard:view', 'logs:read', 'admin:invite', 'admins:manage', 'roles:manage', 'system:configure', 'super_admin:invite', 'users:delete']
+    };
+    const ALL_PERMS = ROLE_PERMS.SUPER_ADMIN;
+    // Also add buyer/seller-only permissions missing from SUPER_ADMIN
+    const EXTRA = ['cart:manage:own', 'orders:create:own', 'orders:read:own', 'products:create:own', 'products:manage:own', 'inventory:manage:own', 'orders:read:seller', 'sales:manage:own'];
+    const MATRIX_PERMS = Array.from(new Set([...ALL_PERMS, ...EXTRA]));
+
+    const matrixBody = document.getElementById('permMatrixBody');
+    matrixBody.innerHTML = MATRIX_PERMS.map(p => {
+      const cells = ROLES.map(r => ROLE_PERMS[r].includes(p)
+        ? `<td style="text-align:center;color:#10B981;font-weight:800">✔</td>`
+        : `<td style="text-align:center;color:#94A3B8">—</td>`).join('');
+      return `<tr><td><code>${p}</code></td>${cells}</tr>`;
+    }).join('');
+
+    // Actual Registered APIs (verified from source)
+    const APIS = [
+      { cat: 'signup', method: 'POST', path: '/api/v1/auth/signup/user', desc: 'Register a standard USER account', auth: 'None (Public)', role: 'Assigns USER', perm: 'None', ctrl: 'signupUserController', mw: 'signupRateLimiter', status: 'verified', req: '{"fullName":"Uma User","email":"uma@example.com","phoneNumber":"+919000000001","password":"SecurePassword123"}', res: '201 Created — { success: true, data: { user: { role: "USER", ... } } }', errs: '400 Validation, 403 Field Injection, 409 Duplicate Email/Phone, 429 Rate Limit' },
+      { cat: 'signup', method: 'POST', path: '/api/v1/auth/signup/buyer', desc: 'Register a BUYER account', auth: 'None (Public)', role: 'Assigns BUYER', perm: 'None', ctrl: 'signupBuyerController', mw: 'signupRateLimiter', status: 'verified', req: '{"fullName":"Ben Buyer","email":"ben@example.com","phoneNumber":"+919000000002","password":"SecurePassword123"}', res: '201 Created — { success: true, data: { user: { role: "BUYER", ... } } }', errs: '400, 403, 409, 429' },
+      { cat: 'signup', method: 'POST', path: '/api/v1/auth/signup/seller', desc: 'Register a SELLER account', auth: 'None (Public)', role: 'Assigns SELLER', perm: 'None', ctrl: 'signupSellerController', mw: 'signupRateLimiter', status: 'verified', req: '{"fullName":"Sam Seller","email":"sam@example.com","phoneNumber":"+919000000003","password":"SecurePassword123"}', res: '201 Created — { success: true, data: { user: { role: "SELLER", ... } } }', errs: '400, 403, 409, 429' },
+      { cat: 'signup', method: 'POST', path: '/api/v1/auth/signup/admin', desc: 'Explicitly blocks public ADMIN registration', auth: 'None', role: 'BLOCKED', perm: 'N/A', ctrl: 'forbiddenPrivilegedSignupController', mw: 'signupRateLimiter', status: 'verified', req: '{ ... }', res: 'Always rejects with 403 FORBIDDEN + PRIVILEGE_ESCALATION_ATTEMPT log', errs: '403 Forbidden' },
+      { cat: 'signup', method: 'POST', path: '/api/v1/auth/signup/super_admin', desc: 'Explicitly blocks public SUPER_ADMIN registration', auth: 'None', role: 'BLOCKED', perm: 'N/A', ctrl: 'forbiddenPrivilegedSignupController', mw: 'signupRateLimiter', status: 'verified', req: '{ ... }', res: 'Always rejects with 403 FORBIDDEN + CRITICAL security event', errs: '403 Forbidden' },
+      { cat: 'signup', method: 'POST', path: '/api/v1/auth/signup/super-admin', desc: 'Hyphen alias guard blocking SUPER_ADMIN signup', auth: 'None', role: 'BLOCKED', perm: 'N/A', ctrl: 'forbiddenPrivilegedSignupController', mw: 'signupRateLimiter', status: 'impl', req: '{ ... }', res: 'Always rejects with 403 FORBIDDEN', errs: '403 Forbidden' },
+      { cat: 'signup', method: 'POST', path: '/api/v1/auth/signup/:role', desc: 'Catch-all guard rejecting unknown/privileged roles', auth: 'None', role: 'BLOCKED / 400', perm: 'N/A', ctrl: 'unknownSignupRoleController', mw: 'signupRateLimiter', status: 'impl', req: '{ ... }', res: '403 for ADMIN/SUPER_ADMIN, 400 for unknown role', errs: '400, 403' },
+      { cat: 'login', method: 'POST', path: '/api/v1/auth/login', desc: 'Authenticate with email/password & issue opaque tokens', auth: 'None (Public)', role: 'Any ACTIVE role', perm: 'None', ctrl: 'loginController', mw: 'loginRateLimiter', status: 'verified', req: '{"email":"ben@example.com","password":"SecurePassword123"}', res: '200 OK — { data: { user, accessToken: "sb_at_...", refreshToken: "sb_rt_...", tokenType: "Bearer", expiresIn: 900, refreshExpiresIn: 604800 } }', errs: '400, 401 Generic Invalid Credentials, 403 Inactive/Unverified, 429 Locked/Rate Limit' },
+      { cat: 'token', method: 'POST', path: '/api/v1/auth/refresh', desc: 'Atomically rotate opaque refresh & access tokens (reuse detection)', auth: 'Refresh token (body/cookie)', role: 'Token owner', perm: 'None', ctrl: 'refreshTokenController', mw: 'refreshRateLimiter', status: 'verified', req: '{"refreshToken":"sb_rt_..."} (or legacy refresh_token)', res: '200 OK — New accessToken + refreshToken; old tokens revoked atomically', errs: '400, 401 Invalid/Expired/Revoked/Reuse Detected, 429' },
+      { cat: 'logout', method: 'POST', path: '/api/v1/auth/logout', desc: 'Revoke current session and attached tokens', auth: 'Bearer sb_at_...', role: 'Any authenticated', perm: 'None', ctrl: 'logoutController', mw: 'requireAuth', status: 'verified', req: '(empty body)', res: '200 OK — { data: { loggedOut: true } }', errs: '401 Unauthorized, 403 CSRF failed (cookie mode)' },
+      { cat: 'logout', method: 'POST', path: '/api/v1/auth/logout-all', desc: 'Revoke ALL active sessions & tokens across all devices', auth: 'Bearer sb_at_...', role: 'Any authenticated', perm: 'None', ctrl: 'logoutAllController', mw: 'requireAuth', status: 'verified', req: '(empty body)', res: '200 OK — { sessionsRevoked, accessTokensRevoked, refreshTokensRevoked }', errs: '401 Unauthorized' },
+      { cat: 'profile', method: 'GET', path: '/api/v1/auth/me', desc: 'Return current user profile, role, permissions & sessionId', auth: 'Bearer sb_at_...', role: 'Any authenticated', perm: 'None', ctrl: 'meController', mw: 'requireAuth', status: 'verified', req: '(GET — no body)', res: '200 OK — { id, role, permissions[], sessionId, storeIds[], user }', errs: '401 Unauthorized' },
+      { cat: 'profile', method: 'PATCH', path: '/api/v1/auth/me', desc: 'Update own fullName/phoneNumber (blocks role tampering)', auth: 'Bearer sb_at_...', role: 'Any authenticated', perm: 'profile:update:own', ctrl: 'updateMeController', mw: 'requireAuth, requirePermission', status: 'verified', req: '{"fullName":"Updated Name"}', res: '200 OK — { data: { user } }', errs: '400, 401, 403 Role Tampering, 409 Phone Exists' },
+      { cat: 'profile', method: 'GET', path: '/api/v1/auth/sessions', desc: 'List sessions belonging to authenticated user', auth: 'Bearer sb_at_...', role: 'Any authenticated', perm: 'account:manage:own', ctrl: 'listSessionsController', mw: 'requireAuth, requirePermission', status: 'impl', req: '(GET — no body)', res: '200 OK — { data: { sessions[] }, meta: { total } }', errs: '401, 403' },
+      { cat: 'profile', method: 'DELETE', path: '/api/v1/auth/sessions/:sessionId', desc: 'Revoke specific owned session (SUPER_ADMIN override)', auth: 'Bearer sb_at_...', role: 'Owner / SUPER_ADMIN', perm: 'account:manage:own', ctrl: 'revokeSessionController', mw: 'requireAuth, requirePermission', status: 'impl', req: 'Path param: sessionId (UUID)', res: '200 OK — { sessionId, revoked: true }', errs: '400, 401, 403 Not Owner, 404' },
+      { cat: 'password', method: 'POST', path: '/api/v1/auth/change-password', desc: 'Verify current password, re-hash & revoke all sessions', auth: 'Bearer sb_at_...', role: 'Any authenticated', perm: 'account:manage:own', ctrl: 'changePasswordController', mw: 'requireAuth, requirePermission', status: 'verified', req: '{"currentPassword":"OldPassword1","newPassword":"NewPassword2"}', res: '200 OK — All active sessions revoked', errs: '400, 401 Wrong current password, 403' },
+      { cat: 'password', method: 'POST', path: '/api/v1/auth/forgot-password', desc: 'Non-enumerating reset request (issues hashed single-use token)', auth: 'None (Public)', role: 'Public', perm: 'None', ctrl: 'forgotPasswordController', mw: 'passwordResetRateLimiter', status: 'verified', req: '{"email":"ben@example.com"}', res: '200 OK — Identical generic message (resetToken only in dev/test when enabled)', errs: '400, 429' },
+      { cat: 'password', method: 'POST', path: '/api/v1/auth/reset-password', desc: 'Consume single-use reset token, update hash, revoke sessions', auth: 'Reset token (body)', role: 'Public', perm: 'None', ctrl: 'resetPasswordController', mw: 'passwordResetRateLimiter', status: 'verified', req: '{"token":"sb_pr_...","newPassword":"FinalPassword789"}', res: '200 OK — { passwordReset: true }', errs: '400 Invalid/Expired/Used token, 429' },
+      { cat: 'admin', method: 'POST', path: '/api/v1/auth/admin/bootstrap', desc: 'One-time protected SUPER_ADMIN creation (0 existing)', auth: 'X-Bootstrap-Secret header', role: 'Bootstrap secret', perm: 'N/A', ctrl: 'bootstrapSuperAdminController', mw: 'signupRateLimiter', status: 'verified', req: '{"fullName":"Root","email":"root@example.com","phoneNumber":"+919000000004","password":"SecurePassword123"}', res: '201 Created — First SUPER_ADMIN created', errs: '401 Bad Secret, 403 Disabled, 409 Already Bootstrapped' },
+      { cat: 'admin', method: 'POST', path: '/api/v1/auth/admin/invitations', desc: 'Invite ADMIN (or SUPER_ADMIN by SUPER_ADMIN only)', auth: 'Bearer sb_at_...', role: 'ADMIN / SUPER_ADMIN', perm: 'admin:invite', ctrl: 'createAdminInvitationController', mw: 'requireAuth, requireRole, requirePermission', status: 'verified', req: '{"email":"admin@example.com","role":"ADMIN"}', res: '201 Created — { invitationId, email, role, expiresAt, inviteToken }', errs: '400, 401, 403 (ADMIN cannot invite SUPER_ADMIN)' },
+      { cat: 'admin', method: 'POST', path: '/api/v1/auth/admin/invitations/accept', desc: 'Accept single-use invitation to provision privileged user', auth: 'Invite token (body)', role: 'Invited role', perm: 'None', ctrl: 'acceptAdminInvitationController', mw: 'signupRateLimiter', status: 'verified', req: '{"inviteToken":"sb_ai_...","fullName":"Ada Admin","phoneNumber":"+919000000005","password":"SecurePassword123"}', res: '201 Created — Privileged account created', errs: '400 Invalid/Expired, 409 Duplicate' },
+      { cat: 'admin', method: 'GET', path: '/api/v1/auth/admin/users', desc: 'List users paginated (safe DTOs, no hashes)', auth: 'Bearer sb_at_...', role: 'ADMIN / SUPER_ADMIN', perm: 'users:manage', ctrl: 'listUsersController', mw: 'requireAuth, requireRole, requirePermission', status: 'verified', req: 'Query: ?role=&accountStatus=&page=1&pageSize=25', res: '200 OK — { data: SafeUserDTO[], meta: { page, pageSize, total } }', errs: '401, 403' },
+      { cat: 'admin', method: 'PATCH', path: '/api/v1/auth/admin/users/:userId/role', desc: 'Change user role & revoke target sessions (SUPER_ADMIN only)', auth: 'Bearer sb_at_...', role: 'SUPER_ADMIN', perm: 'roles:manage', ctrl: 'updateUserRoleController', mw: 'requireAuth, requireRole, requirePermission', status: 'verified', req: '{"role":"SELLER"}', res: '200 OK — User updated & sessions revoked', errs: '400 Self-demote, 401, 403, 404' },
+      { cat: 'admin', method: 'PATCH', path: '/api/v1/auth/admin/users/:userId/status', desc: 'Update account status (ADMIN cannot touch SUPER_ADMIN)', auth: 'Bearer sb_at_...', role: 'ADMIN / SUPER_ADMIN', perm: 'users:manage', ctrl: 'updateUserStatusController', mw: 'requireAuth, requireRole, requirePermission', status: 'verified', req: '{"accountStatus":"SUSPENDED"}', res: '200 OK — Status updated (revokes sessions if non-ACTIVE)', errs: '400, 401, 403, 404' },
+      { cat: 'other', method: 'POST', path: '/api/v1/seller/products', desc: 'Create product (also PATCH/DELETE /:id)', auth: 'Bearer sb_at_...', role: 'SELLER / ADMIN / SUPER_ADMIN', perm: 'Role + store guard', ctrl: 'productsRouter', mw: 'requireAuth, requireRole, verifyStoreAccess', status: 'verified', req: '{"store_id":"<uuid>","name":"Kundan Bangle"}', res: '201 Created', errs: '400, 401, 403 Cross-tenant' },
+      { cat: 'other', method: 'POST', path: '/api/v1/seller/inventory/adjustments', desc: 'Adjust inventory stock balance', auth: 'Bearer sb_at_...', role: 'SELLER / ADMIN / SUPER_ADMIN', perm: 'Role + store guard', ctrl: 'inventoryRouter', mw: 'requireAuth, requireRole, verifyStoreAccess', status: 'verified', req: '{"store_id":"<uuid>","variant_id":"<uuid>","operation":"add","quantity":10,"reason":"Restock"}', res: '200 OK', errs: '400, 401, 403, 409 Insufficient stock' },
+      { cat: 'other', method: 'POST', path: '/api/v1/seller/sales', desc: 'Record confirmed sale (also PATCH /:id)', auth: 'Bearer sb_at_...', role: 'SELLER / ADMIN / SUPER_ADMIN', perm: 'Role + store guard', ctrl: 'salesRouter', mw: 'requireAuth, requireRole, verifyStoreAccess', status: 'verified', req: '{"store_id":"<uuid>","variant_id":"<uuid>","quantity":1,"unit_selling_price":1500,"payment_method":"upi"}', res: '201 Created', errs: '400, 401, 403' },
+      { cat: 'other', method: 'GET', path: '/api/v1/admin/logs', desc: 'Query app logs (+ /errors, /security, /audit, /queue-metrics)', auth: 'Bearer sb_at_...', role: 'ADMIN / SUPER_ADMIN', perm: 'Role guard', ctrl: 'adminLogsRouter', mw: 'requireAuth, requireRole', status: 'verified', req: 'Query: ?level=&page=1&pageSize=25', res: '200 OK — Paginated logs', errs: '400 Date range, 401, 403' }
+    ];
+
+    const badgeHtml = s => s === 'verified'
+      ? '<span class="badge b-verified">VERIFIED</span>'
+      : '<span class="badge b-impl">IMPLEMENTED</span>';
+
+    const apiList = document.getElementById('apiList');
+    apiList.innerHTML = APIS.map((a, idx) => `
+      <div class="api-card" data-cat="${a.cat}" data-search="${(a.method+' '+a.path+' '+a.desc+' '+a.role+' '+a.perm+' '+a.ctrl).toLowerCase()}">
+        <div class="api-summary" onclick="this.parentElement.classList.toggle('open')">
+          <span class="method m-${a.method}">${a.method}</span>
+          <span class="api-path">${a.path}</span>
+          <span class="api-desc-short">${a.desc}</span>
+          ${badgeHtml(a.status)}
+          <span class="api-chevron">▼</span>
+        </div>
+        <div class="api-body">
+          <div class="api-meta-row">
+            <div class="api-meta-item"><span>Auth Required</span>${a.auth}</div>
+            <div class="api-meta-item"><span>Required Role</span>${a.role}</div>
+            <div class="api-meta-item"><span>Permission</span><code>${a.perm}</code></div>
+            <div class="api-meta-item"><span>Controller</span><code>${a.ctrl}</code></div>
+            <div class="api-meta-item"><span>Middleware</span><code>${a.mw}</code></div>
+          </div>
+          <p><strong>Headers:</strong> <code>Content-Type: application/json</code>${a.auth.includes('Bearer') ? ' • <code>Authorization: Bearer &lt;OPAQUE_ACCESS_TOKEN&gt;</code>' : ''}${a.auth.includes('Bootstrap') ? ' • <code>X-Bootstrap-Secret: &lt;SECRET&gt;</code>' : ''}</p>
+          <p><strong>Request Body / Params (Postman):</strong></p>
+          <pre><button class="copy-btn" onclick="copyCode(this)">Copy</button><code>${a.req}</code></pre>
+          <p><strong>Expected Success Response:</strong> ${a.res}</p>
+          <p><strong>Error Scenarios:</strong> ${a.errs}</p>
+        </div>
+      </div>
+    `).join('');
+
+    // 20 End-to-End Testing Scenarios
+    const SCENARIOS = [
+      ['1. USER Registration & Login', 'AUTOMATED', 'POST /signup/user → POST /login', '201 then 200; role=USER; SHA-256 hash stored'],
+      ['2. BUYER Registration & Login', 'AUTOMATED', 'POST /signup/buyer → POST /login', '201 then 200; role=BUYER; opaque tokens'],
+      ['3. SELLER Registration & Login', 'AUTOMATED', 'POST /signup/seller → POST /login', '201 then 200; role=SELLER; storeIds loaded'],
+      ['4. ADMIN Provisioning & Login', 'AUTOMATED', 'Public blocked (403); invite + accept → login', '201 via invitation only; role=ADMIN'],
+      ['5. SUPER_ADMIN Provisioning & Login', 'AUTOMATED', 'Public blocked (403); X-Bootstrap-Secret → login', '201 once (409 on 2nd); role=SUPER_ADMIN'],
+      ['6. Access Token Validation', 'AUTOMATED', 'GET /me with Bearer sb_at_...', '200 OK with role & 28-item matrix subset'],
+      ['7. Expired Access Token', 'AUTOMATED', 'Set access_tokens.expires_at < now(); GET /me', '401 UNAUTHORIZED'],
+      ['8. Refresh Token Rotation', 'AUTOMATED', 'POST /refresh with RT1', '200; AT1 revoked; AT2 & RT2 issued'],
+      ['9. Reuse Old Refresh Token', 'AUTOMATED', 'POST /refresh again with RT1', '401; family revoked; session COMPROMISED'],
+      ['10. Refresh Token Expiration', 'AUTOMATED', 'Set refresh_tokens.expires_at < now(); POST /refresh', '401 UNAUTHORIZED'],
+      ['11. Logout Current Session', 'AUTOMATED', 'POST /logout with Bearer AT', '200; session REVOKED; AT returns 401'],
+      ['12. Logout All Devices', 'AUTOMATED', 'Login x3 → POST /logout-all', '200; sessionsRevoked=2+; all ATs return 401'],
+      ['13. BUYER Accessing SELLER API', 'AUTOMATED', 'POST /seller/products as BUYER', '403 FORBIDDEN + PERMISSION_DENIED audit'],
+      ['14. SELLER Accessing ADMIN API', 'AUTOMATED', 'GET /admin/logs or /auth/admin/users as SELLER', '403 FORBIDDEN + security event'],
+      ['15. ADMIN Accessing SUPER_ADMIN API', 'AUTOMATED', 'PATCH /admin/users/:id/role as ADMIN', '403 FORBIDDEN; ADMIN cannot invite/suspend SUPER_ADMIN'],
+      ['16. Invalid Credentials', 'AUTOMATED', 'POST /login wrong password (x3–x5)', '401 generic message; 429 ACCOUNT_LOCKED after threshold'],
+      ['17. Duplicate Email', 'AUTOMATED', 'POST /signup/* with UPPERCASE existing email', '409 EMAIL_ALREADY_EXISTS'],
+      ['18. Duplicate Phone Number', 'AUTOMATED', 'POST /signup/* with existing E.164 phone', '409 PHONE_ALREADY_EXISTS'],
+      ['19. Account Disabled / Suspended', 'CODE INSPECTED', 'PATCH /users/:id/status SUSPENDED → login/API', '403 on login; active sessions revoked; 401 on AT'],
+      ['20. OpenTelemetry Trace Verification', 'NOT VERIFIED', 'Enable OTEL_EXPORTER_OTLP_ENDPOINT → login/refresh', 'Inspect auth.login, auth.token.refresh & 8 metrics without secrets']
+    ];
+    document.getElementById('scenarioGrid').innerHTML = SCENARIOS.map(s => {
+      const b = s[1] === 'AUTOMATED' ? 'b-verified' : s[1] === 'CODE INSPECTED' ? 'b-impl' : 'b-unverified';
+      return `<div class="scenario-card" data-search="${s.join(' ').toLowerCase()}">
+        <h4><span>${s[0]}</span><span class="badge ${b}">${s[1]}</span></h4>
+        <p><strong>Action:</strong> <code>${s[2]}</code></p>
+        <p><strong>Expected:</strong> ${s[3]}</p>
+      </div>`;
+    }).join('');
+
+    // Copy helper
+    function copyCode(btn) {
+      const text = btn.nextElementSibling.innerText;
+      navigator.clipboard?.writeText(text).then(() => {
+        btn.textContent = 'Copied!';
+        setTimeout(() => { btn.textContent = 'Copy'; }, 1200);
+      });
+    }
+
+    // Category filter chips
+    document.querySelectorAll('#apiFilterBar .chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        document.querySelectorAll('#apiFilterBar .chip').forEach(c => c.classList.remove('active'));
+        chip.classList.add('active');
+        const cat = chip.dataset.cat;
+        document.querySelectorAll('.api-card').forEach(card => {
+          card.classList.toggle('hidden-by-filter', cat !== 'all' && card.dataset.cat !== cat);
+        });
+      });
+    });
+
+    // Global live search
+    document.getElementById('globalSearch').addEventListener('input', e => {
+      const q = e.target.value.trim().toLowerCase();
+      document.querySelectorAll('.api-card, .scenario-card').forEach(el => {
+        const hay = el.dataset.search || el.innerText.toLowerCase();
+        el.classList.toggle('hidden-by-filter', q.length > 0 && !hay.includes(q));
+      });
+    });
+
+    // Expand / Collapse All APIs
+    let allExpanded = false;
+    document.getElementById('toggleAllApis').addEventListener('click', e => {
+      allExpanded = !allExpanded;
+      document.querySelectorAll('.api-card').forEach(c => c.classList.toggle('open', allExpanded));
+      e.target.textContent = allExpanded ? '↕ Collapse All APIs' : '↕ Expand All APIs';
+    });
+
+    // Light / Dark Mode
+    const themeBtn = document.getElementById('themeToggle');
+    const savedTheme = localStorage.getItem('sb-auth-doc-theme');
+    if (savedTheme === 'dark') {
+      document.documentElement.dataset.theme = 'dark';
+      themeBtn.textContent = '☀ Light Mode';
+    }
+    themeBtn.addEventListener('click', () => {
+      const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+      document.documentElement.dataset.theme = next;
+      localStorage.setItem('sb-auth-doc-theme', next);
+      themeBtn.textContent = next === 'dark' ? '☀ Light Mode' : '🌙 Dark Mode';
+    });
+
+    // Mobile drawer + category-aware sidebar navigation
+    const sidebar = document.getElementById('sidebar');
+    const NAV_TO_CAT = {
+      '#signup-apis': 'signup',
+      '#login-apis': 'login',
+      '#token-apis': 'token',
+      '#logout-apis': 'logout',
+      '#profile-apis': 'profile',
+      '#password-apis': 'password',
+      '#admin-apis': 'admin',
+      '#api-catalogue': 'all'
+    };
+    document.getElementById('menuBtn').addEventListener('click', () => sidebar.classList.toggle('open'));
+    document.querySelectorAll('.nav-link').forEach(link => {
+      link.addEventListener('click', () => {
+        sidebar.classList.remove('open');
+        document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+        link.classList.add('active');
+        const cat = NAV_TO_CAT[link.getAttribute('href')];
+        if (cat) {
+          const chip = document.querySelector(`#apiFilterBar .chip[data-cat="${cat}"]`);
+          if (chip) chip.click();
+        }
+      });
+    });
+
+    // Scroll spy
+    const observer = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          const id = entry.target.getAttribute('id');
+          document.querySelectorAll('.nav-link').forEach(l => {
+            l.classList.toggle('active', l.getAttribute('href') === '#' + id);
+          });
+        }
+      });
+    }, { rootMargin: '-25% 0px -65% 0px' });
+    document.querySelectorAll('section[id]').forEach(sec => observer.observe(sec));
+  </script>
+</body>
+</html>

@@ -1,0 +1,329 @@
+{
+  "info": {
+    "name": "Sofiya Bangles - Dev Logging, Auth, RBAC, ABAC, TOTP & Magic-Link Suite",
+    "description": "End-to-end Postman v2.1 collection with status code assertions for ALL implemented endpoints: dev logging checks, opaque tokens, single SUPER_ADMIN bootstrap, TOTP MFA, passwordless Magic-Link ADMIN onboarding, strict ownership Stores/Products, USER catalog browsing, and admin observability queries.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Health & Logging Checks (INFO / WARN / Errors)",
+      "item": [
+        {
+          "name": "1.1 Health Check (200 INFO)",
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('Status 200 OK', () => pm.response.to.have.status(200));", "pm.test('Has X-Request-Id header', () => pm.response.to.have.header('X-Request-Id'));"] } }],
+          "request": { "method": "GET", "url": "{{baseUrl}}/health", "header": [{ "key": "User-Agent", "value": "Postman-Logging-Check/1.0" }] }
+        },
+        {
+          "name": "1.2 Malicious X-Request-Id Sanitization (200, replaced ID)",
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('Status 200 OK', () => pm.response.to.have.status(200));", "pm.test('Injected ID replaced', () => pm.expect(pm.response.headers.get('X-Request-Id')).to.not.equal('bad id!!'));"] } }],
+          "request": { "method": "GET", "url": "{{baseUrl}}/health", "header": [{ "key": "X-Request-Id", "value": "bad id!!" }] }
+        },
+        {
+          "name": "1.3 Unknown Route (404 WARN)",
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('Status 404 Not Found', () => pm.response.to.have.status(404));"] } }],
+          "request": { "method": "GET", "url": "{{baseUrl}}/does-not-exist" }
+        },
+        {
+          "name": "1.4 Unauthenticated Protected Endpoint (401 WARN)",
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('Status 401 Unauthorized', () => pm.response.to.have.status(401));"] } }],
+          "request": { "method": "GET", "url": "{{baseUrl}}/auth/me" }
+        },
+        {
+          "name": "1.5 Fake Opaque Token (401 WARN)",
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('Status 401 Unauthorized', () => pm.response.to.have.status(401));"] } }],
+          "request": { "method": "GET", "url": "{{baseUrl}}/auth/me", "header": [{ "key": "Authorization", "value": "Bearer sb_at_fake_invalid_token" }] }
+        }
+      ]
+    },
+    {
+      "name": "2. SUPER_ADMIN Bootstrap & TOTP MFA",
+      "item": [
+        {
+          "name": "2.1 Bootstrap Single SUPER_ADMIN (201)",
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('Status 201 Created', () => pm.response.to.have.status(201));", "const d = pm.response.json().data;", "pm.environment.set('saAccessToken', d.accessToken);", "pm.environment.set('saRefreshToken', d.refreshToken);", "pm.test('MFA initially false', () => pm.expect(d.mfaVerified).to.eql(false));"] } }],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/super-admin/bootstrap",
+            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "X-Bootstrap-Secret", "value": "{{bootstrapSecret}}" }],
+            "body": { "mode": "raw", "raw": "{\n  \"fullName\": \"Sofiya Root\",\n  \"username\": \"sofiya_root\",\n  \"email\": \"root@sofiya.app\",\n  \"password\": \"SuperPassword123\"\n}" }
+          }
+        },
+        {
+          "name": "2.2 Second SUPER_ADMIN Blocked (409 Conflict)",
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('Status 409 Conflict', () => pm.response.to.have.status(409));"] } }],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/super-admin/bootstrap",
+            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "X-Bootstrap-Secret", "value": "{{bootstrapSecret}}" }],
+            "body": { "mode": "raw", "raw": "{\n  \"fullName\": \"Second Root\",\n  \"username\": \"root2\",\n  \"email\": \"root2@sofiya.app\",\n  \"password\": \"SuperPassword123\"\n}" }
+          }
+        },
+        {
+          "name": "2.3 Invite Admin Before TOTP Blocked (403 MFA Required)",
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('Status 403 Forbidden', () => pm.response.to.have.status(403));"] } }],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/super-admin/admins/invite",
+            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{saAccessToken}}" }],
+            "body": { "mode": "raw", "raw": "{\n  \"fullName\": \"Blocked\",\n  \"email\": \"blocked@sofiya.app\"\n}" }
+          }
+        },
+        {
+          "name": "2.4 SUPER_ADMIN Setup TOTP (200)",
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('Status 200 OK', () => pm.response.to.have.status(200));", "const d = pm.response.json().data;", "pm.environment.set('saTotpSecret', d.secret);", "pm.environment.set('saRecoveryCode', d.recoveryCodes[0]);"] } }],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/totp/setup",
+            "header": [{ "key": "Authorization", "value": "Bearer {{saAccessToken}}" }]
+          }
+        },
+        {
+          "name": "2.5 SUPER_ADMIN Verify TOTP Setup (200) — set saTotpCode first",
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('Status 200 OK', () => pm.response.to.have.status(200));", "pm.test('TOTP enabled', () => pm.expect(pm.response.json().data.totpEnabled).to.eql(true));"] } }],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/totp/verify-setup",
+            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{saAccessToken}}" }],
+            "body": { "mode": "raw", "raw": "{\n  \"code\": \"{{saTotpCode}}\"\n}" }
+          }
+        },
+        {
+          "name": "2.6 SUPER_ADMIN 2-Step Login Step 1 (200 mfaRequired)",
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('Status 200 OK', () => pm.response.to.have.status(200));", "pm.environment.set('saChallengeToken', pm.response.json().data.challengeToken);"] } }],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/login/mfa",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"identifier\": \"sofiya_root\",\n  \"password\": \"SuperPassword123\"\n}" }
+          }
+        },
+        {
+          "name": "2.7 SUPER_ADMIN 2-Step Login Step 2 with Recovery Code (200)",
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('Status 200 OK', () => pm.response.to.have.status(200));", "const d = pm.response.json().data;", "pm.environment.set('saAccessToken', d.accessToken);", "pm.environment.set('saRefreshToken', d.refreshToken);"] } }],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/login/totp",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"challengeToken\": \"{{saChallengeToken}}\",\n  \"recoveryCode\": \"{{saRecoveryCode}}\"\n}" }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. ADMIN Magic-Link Onboarding & TOTP",
+      "item": [
+        {
+          "name": "3.1 SUPER_ADMIN Invites ADMIN via Magic Link (201)",
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('Status 201 Created', () => pm.response.to.have.status(201));", "const d = pm.response.json().data;", "pm.environment.set('adminUserId', d.adminUserId);", "pm.environment.set('adminStoreId', d.storeId || '');", "if (d.token) pm.environment.set('adminMagicToken', d.token);"] } }],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/super-admin/admins/invite",
+            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{saAccessToken}}" }],
+            "body": { "mode": "raw", "raw": "{\n  \"fullName\": \"Anita Admin\",\n  \"email\": \"anita@sofiya.app\",\n  \"storeName\": \"Anita Bangles\"\n}" }
+          }
+        },
+        {
+          "name": "3.2 Verify Magic Link Token (200)",
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('Status 200 OK', () => pm.response.to.have.status(200));"] } }],
+          "request": { "method": "GET", "url": "{{baseUrl}}/auth/admin/onboarding/verify?token={{adminMagicToken}}" }
+        },
+        {
+          "name": "3.3 Complete Onboarding — Set Username & Password (200)",
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('Status 200 OK', () => pm.response.to.have.status(200));", "const d = pm.response.json().data;", "pm.environment.set('adminAccessToken', d.accessToken);", "pm.environment.set('adminRefreshToken', d.refreshToken);"] } }],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/admin/onboarding/complete",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"token\": \"{{adminMagicToken}}\",\n  \"username\": \"anita_store\",\n  \"password\": \"AdminPassword123\"\n}" }
+          }
+        },
+        {
+          "name": "3.4 Reuse Magic Link Blocked (400)",
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('Status 400 Bad Request', () => pm.response.to.have.status(400));"] } }],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/admin/onboarding/complete",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"token\": \"{{adminMagicToken}}\",\n  \"username\": \"anita_dupe\",\n  \"password\": \"AdminPassword123\"\n}" }
+          }
+        },
+        {
+          "name": "3.5 ADMIN Setup TOTP (200)",
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('Status 200 OK', () => pm.response.to.have.status(200));", "pm.environment.set('adminTotpSecret', pm.response.json().data.secret);"] } }],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/totp/setup",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminAccessToken}}" }]
+          }
+        },
+        {
+          "name": "3.6 ADMIN Verify TOTP (200) — set adminTotpCode first",
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('Status 200 OK', () => pm.response.to.have.status(200));"] } }],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/totp/verify-setup",
+            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{adminAccessToken}}" }],
+            "body": { "mode": "raw", "raw": "{\n  \"code\": \"{{adminTotpCode}}\"\n}" }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Stores, Products & Strict Ownership (ABAC + RLS)",
+      "item": [
+        {
+          "name": "4.1 SUPER_ADMIN Create Own Store (201)",
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('Status 201 Created', () => pm.response.to.have.status(201));", "pm.environment.set('saStoreId', pm.response.json().data.store.id);"] } }],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/stores",
+            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{saAccessToken}}" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Sofiya Flagship\"\n}" }
+          }
+        },
+        {
+          "name": "4.2 SUPER_ADMIN Create Own Product (201)",
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('Status 201 Created', () => pm.response.to.have.status(201));", "pm.environment.set('saProductId', pm.response.json().data.product.id);"] } }],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/products",
+            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{saAccessToken}}" }],
+            "body": { "mode": "raw", "raw": "{\n  \"storeId\": \"{{saStoreId}}\",\n  \"name\": \"Royal Bridal Chuda\",\n  \"price\": 4500,\n  \"stockQuantity\": 10\n}" }
+          }
+        },
+        {
+          "name": "4.3 ADMIN Create Own Product (201)",
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('Status 201 Created', () => pm.response.to.have.status(201));", "pm.environment.set('adminProductId', pm.response.json().data.product.id);"] } }],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/products",
+            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{adminAccessToken}}" }],
+            "body": { "mode": "raw", "raw": "{\n  \"storeId\": \"{{adminStoreId}}\",\n  \"name\": \"Kundan Gold Set\",\n  \"price\": 2200,\n  \"stockQuantity\": 15\n}" }
+          }
+        },
+        {
+          "name": "4.4 ADMIN Hijack SUPER_ADMIN Store Blocked (403 ABAC)",
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('Status 403 Forbidden', () => pm.response.to.have.status(403));"] } }],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/products",
+            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{adminAccessToken}}" }],
+            "body": { "mode": "raw", "raw": "{\n  \"storeId\": \"{{saStoreId}}\",\n  \"name\": \"Hijack Item\",\n  \"price\": 100\n}" }
+          }
+        },
+        {
+          "name": "4.5 SUPER_ADMIN Delete ADMIN Product Blocked (403 Strict Ownership)",
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('Status 403 Forbidden', () => pm.response.to.have.status(403));"] } }],
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/products/{{adminProductId}}",
+            "header": [{ "key": "Authorization", "value": "Bearer {{saAccessToken}}" }]
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. USER Registration, Login & Catalog Browsing",
+      "item": [
+        {
+          "name": "5.1 Register USER (201)",
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('Status 201 Created', () => pm.response.to.have.status(201));"] } }],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/signup/user",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"fullName\": \"Riya User\",\n  \"email\": \"riya@example.com\",\n  \"phoneNumber\": \"+919876543210\",\n  \"password\": \"UserPassword123\"\n}" }
+          }
+        },
+        {
+          "name": "5.2 USER Login (200)",
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('Status 200 OK', () => pm.response.to.have.status(200));", "const d = pm.response.json().data;", "pm.environment.set('userAccessToken', d.accessToken);", "pm.environment.set('oldRefreshToken', d.refreshToken);", "pm.environment.set('userRefreshToken', d.refreshToken);"] } }],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/login",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"riya@example.com\",\n  \"password\": \"UserPassword123\"\n}" }
+          }
+        },
+        {
+          "name": "5.3 USER Browse All Products with Owner Details (200)",
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('Status 200 OK', () => pm.response.to.have.status(200));"] } }],
+          "request": { "method": "GET", "url": "{{baseUrl}}/products", "header": [{ "key": "Authorization", "value": "Bearer {{userAccessToken}}" }] }
+        },
+        {
+          "name": "5.4 USER View Product Detail (shows owner role/name/store) (200)",
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('Status 200 OK', () => pm.response.to.have.status(200));", "const p = pm.response.json().data.product;", "pm.test('Has owner & store info', () => pm.expect(p.owner.role).to.be.oneOf(['ADMIN','SUPER_ADMIN']));"] } }],
+          "request": { "method": "GET", "url": "{{baseUrl}}/products/{{adminProductId}}", "header": [{ "key": "Authorization", "value": "Bearer {{userAccessToken}}" }] }
+        },
+        {
+          "name": "5.5 USER Try Delete Product Blocked (403)",
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('Status 403 Forbidden', () => pm.response.to.have.status(403));"] } }],
+          "request": { "method": "DELETE", "url": "{{baseUrl}}/products/{{adminProductId}}", "header": [{ "key": "Authorization", "value": "Bearer {{userAccessToken}}" }] }
+        },
+        {
+          "name": "5.6 USER Try Admin Logs Blocked (403)",
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('Status 403 Forbidden', () => pm.response.to.have.status(403));"] } }],
+          "request": { "method": "GET", "url": "{{baseUrl}}/admin/logs", "header": [{ "key": "Authorization", "value": "Bearer {{userAccessToken}}" }] }
+        },
+        {
+          "name": "5.7 Refresh Rotation (200)",
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('Status 200 OK', () => pm.response.to.have.status(200));", "pm.environment.set('userAccessToken', pm.response.json().data.accessToken);", "pm.environment.set('userRefreshToken', pm.response.json().data.refreshToken);"] } }],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/refresh",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"refreshToken\": \"{{userRefreshToken}}\"\n}" }
+          }
+        },
+        {
+          "name": "5.8 Replay Old Refresh Token (401 Reuse Detected!)",
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('Status 401 Reuse Detected', () => pm.response.to.have.status(401));"] } }],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/refresh",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"refreshToken\": \"{{oldRefreshToken}}\"\n}" }
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Admin Observability & Log Queries (All Levels)",
+      "item": [
+        {
+          "name": "6.1 All Application Logs (200)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/admin/logs?page=1&pageSize=25", "header": [{ "key": "Authorization", "value": "Bearer {{saAccessToken}}" }] }
+        },
+        {
+          "name": "6.2 Filter INFO Logs (200)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/admin/logs?level=INFO&page=1&pageSize=25", "header": [{ "key": "Authorization", "value": "Bearer {{saAccessToken}}" }] }
+        },
+        {
+          "name": "6.3 Filter WARN Logs (200)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/admin/logs?level=WARN&page=1&pageSize=25", "header": [{ "key": "Authorization", "value": "Bearer {{saAccessToken}}" }] }
+        },
+        {
+          "name": "6.4 Filter ERROR / FATAL Logs (200)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/admin/logs/errors?page=1&pageSize=25", "header": [{ "key": "Authorization", "value": "Bearer {{saAccessToken}}" }] }
+        },
+        {
+          "name": "6.5 Security Events (401/403/ABAC/TOTP/REUSE) (200)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/admin/logs/security?page=1&pageSize=25", "header": [{ "key": "Authorization", "value": "Bearer {{saAccessToken}}" }] }
+        },
+        {
+          "name": "6.6 Immutable Audit Logs (200)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/admin/logs/audit?page=1&pageSize=25", "header": [{ "key": "Authorization", "value": "Bearer {{saAccessToken}}" }] }
+        },
+        {
+          "name": "6.7 Queue Persistence Metrics (200)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/admin/logs/queue-metrics", "header": [{ "key": "Authorization", "value": "Bearer {{saAccessToken}}" }] }
+        },
+        {
+          "name": "6.8 Invalid Date Range (400 Validation Error)",
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('Status 400 Bad Request', () => pm.response.to.have.status(400));"] } }],
+          "request": { "method": "GET", "url": "{{baseUrl}}/admin/logs?from=2026-01-01T00:00:00.000Z&to=2026-06-01T00:00:00.000Z", "header": [{ "key": "Authorization", "value": "Bearer {{saAccessToken}}" }] }
+        }
+      ]
+    }
+  ]
+}

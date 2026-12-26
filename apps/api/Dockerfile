@@ -1,7 +1,7 @@
 # ==============================================================================
 # STAGE 1: Workspace Dependency Resolver & TypeScript Builder
 # ==============================================================================
-FROM node:22-alpine AS builder
+FROM node:24-alpine AS builder
 WORKDIR /app
 
 RUN corepack enable && corepack prepare pnpm@12.18.0 --activate
@@ -33,7 +33,7 @@ CMD ["pnpm", "dev"]
 # ==============================================================================
 # STAGE 3: Production / Staging Lightweight Runner
 # ==============================================================================
-FROM node:22-alpine AS runner
+FROM node:24-alpine AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production

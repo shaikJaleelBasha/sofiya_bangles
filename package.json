@@ -9,7 +9,14 @@
     "build:web": "pnpm --filter web build",
     "build:api": "pnpm --filter api build",
     "typecheck": "pnpm -r typecheck",
-    "lint": "pnpm -r lint"
+    "lint": "pnpm -r lint",
+    "setup:local": "powershell -NoProfile -ExecutionPolicy Bypass -File ./infrastructure/scripts/setup-local.ps1",
+    "supabase:start": "supabase start",
+    "supabase:stop": "supabase stop",
+    "supabase:status": "supabase status",
+    "supabase:reset": "supabase db reset",
+    "docker:up": "docker compose up -d --build",
+    "docker:down": "docker compose down"
   },
   "devDependencies": {
     "supabase": "^2.0.0",

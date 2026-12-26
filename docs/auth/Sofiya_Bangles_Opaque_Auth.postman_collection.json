@@ -1,0 +1,342 @@
+{
+  "info": {
+    "name": "Sofiya Bangles - Opaque Token Auth & RBAC",
+    "description": "Complete Postman collection for opaque access/refresh token authentication, RBAC, session management, and admin provisioning.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000/api/v1" },
+    { "key": "accessToken", "value": "" },
+    { "key": "refreshToken", "value": "" },
+    { "key": "superAdminAccessToken", "value": "" },
+    { "key": "adminAccessToken", "value": "" },
+    { "key": "bootstrapSecret", "value": "replace-with-your-bootstrap-secret" },
+    { "key": "inviteToken", "value": "" },
+    { "key": "resetToken", "value": "" },
+    { "key": "sessionId", "value": "" },
+    { "key": "userId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Public Signup",
+      "item": [
+        {
+          "name": "Signup USER",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/signup/user",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Uma User\",\n  \"email\": \"uma@example.com\",\n  \"phoneNumber\": \"+919000000001\",\n  \"password\": \"SecurePassword123\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Signup BUYER",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/signup/buyer",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Ben Buyer\",\n  \"email\": \"ben@example.com\",\n  \"phoneNumber\": \"+919000000002\",\n  \"password\": \"SecurePassword123\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Signup SELLER",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/signup/seller",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Sam Seller\",\n  \"email\": \"sam@example.com\",\n  \"phoneNumber\": \"+919000000003\",\n  \"password\": \"SecurePassword123\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Signup ADMIN (Blocked - Expect 403)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/signup/admin",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Blocked Admin\",\n  \"email\": \"blocked-admin@example.com\",\n  \"phoneNumber\": \"+919000000099\",\n  \"password\": \"SecurePassword123\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Signup SUPER_ADMIN (Blocked - Expect 403)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/signup/super_admin",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Blocked Super\",\n  \"email\": \"blocked-super@example.com\",\n  \"phoneNumber\": \"+919000000098\",\n  \"password\": \"SecurePassword123\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Login & Token Lifecycle",
+      "item": [
+        {
+          "name": "Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.success && res.data) {",
+                  "  pm.collectionVariables.set('accessToken', res.data.accessToken);",
+                  "  pm.collectionVariables.set('refreshToken', res.data.refreshToken);",
+                  "  pm.collectionVariables.set('userId', res.data.user.id);",
+                  "  if (res.meta && res.meta.sessionId) pm.collectionVariables.set('sessionId', res.meta.sessionId);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"ben@example.com\",\n  \"password\": \"SecurePassword123\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Refresh Tokens (Atomic Rotation)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.success && res.data) {",
+                  "  pm.collectionVariables.set('accessToken', res.data.accessToken);",
+                  "  pm.collectionVariables.set('refreshToken', res.data.refreshToken);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/refresh",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Logout Current Session",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/auth/logout"
+          }
+        },
+        {
+          "name": "Logout All Sessions",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/auth/logout-all"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Profile, Sessions & Passwords",
+      "item": [
+        {
+          "name": "Get Current User (/me)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/auth/me"
+          }
+        },
+        {
+          "name": "Update Profile (/me)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "url": "{{baseUrl}}/auth/me",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Ben Updated\"\n}"
+            }
+          }
+        },
+        {
+          "name": "List Active Sessions",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/auth/sessions"
+          }
+        },
+        {
+          "name": "Revoke Specific Session",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/auth/sessions/{{sessionId}}"
+          }
+        },
+        {
+          "name": "Change Password",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "url": "{{baseUrl}}/auth/change-password",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"SecurePassword123\",\n  \"newPassword\": \"NewSecurePassword456\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Forgot Password",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/forgot-password",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"ben@example.com\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Reset Password",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/reset-password",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{resetToken}}\",\n  \"newPassword\": \"ResetSecurePassword789\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Admin Provisioning & RBAC",
+      "item": [
+        {
+          "name": "Bootstrap First SUPER_ADMIN",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-Bootstrap-Secret", "value": "{{bootstrapSecret}}" }
+            ],
+            "url": "{{baseUrl}}/auth/admin/bootstrap",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Root Super Admin\",\n  \"email\": \"root@example.com\",\n  \"phoneNumber\": \"+919000000004\",\n  \"password\": \"SecurePassword123\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Create ADMIN Invitation",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.success && res.data && res.data.inviteToken) {",
+                  "  pm.collectionVariables.set('inviteToken', res.data.inviteToken);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{superAdminAccessToken}}" }
+            ],
+            "url": "{{baseUrl}}/auth/admin/invitations",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@example.com\",\n  \"role\": \"ADMIN\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Accept ADMIN Invitation",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/admin/invitations/accept",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"inviteToken\": \"{{inviteToken}}\",\n  \"fullName\": \"Ada Admin\",\n  \"phoneNumber\": \"+919000000005\",\n  \"password\": \"SecurePassword123\"\n}"
+            }
+          }
+        },
+        {
+          "name": "List Users (ADMIN / SUPER_ADMIN)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminAccessToken}}" }],
+            "url": "{{baseUrl}}/auth/admin/users?page=1&pageSize=25"
+          }
+        },
+        {
+          "name": "Update User Role (SUPER_ADMIN only)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{superAdminAccessToken}}" }
+            ],
+            "url": "{{baseUrl}}/auth/admin/users/{{userId}}/role",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"SELLER\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Update User Status (ADMIN / SUPER_ADMIN)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminAccessToken}}" }
+            ],
+            "url": "{{baseUrl}}/auth/admin/users/{{userId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"accountStatus\": \"SUSPENDED\"\n}"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

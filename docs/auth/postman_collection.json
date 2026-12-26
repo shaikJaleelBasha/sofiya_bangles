@@ -1,0 +1,402 @@
+{
+  "info": {
+    "_postman_id": "sofiya-bangles-opaque-auth-v1",
+    "name": "Sofiya Bangles - Opaque Token Authentication & RBAC",
+    "description": "Complete Postman v2.1 collection built from actual registered routes in apps/api. Uses opaque Bearer tokens (NO JWT). Import postman_environment.json alongside this collection.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "A. Health",
+      "item": [
+        {
+          "name": "GET /api/v1/health",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/health"
+          }
+        }
+      ]
+    },
+    {
+      "name": "B. Signup APIs",
+      "item": [
+        {
+          "name": "POST /auth/signup/user",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/signup/user",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Uma User\",\n  \"email\": \"uma@example.com\",\n  \"phoneNumber\": \"+919000000001\",\n  \"password\": \"SecurePassword123\"\n}"
+            }
+          }
+        },
+        {
+          "name": "POST /auth/signup/buyer",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/signup/buyer",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Ben Buyer\",\n  \"email\": \"ben@example.com\",\n  \"phoneNumber\": \"+919000000002\",\n  \"password\": \"SecurePassword123\"\n}"
+            }
+          }
+        },
+        {
+          "name": "POST /auth/signup/seller",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/signup/seller",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Sam Seller\",\n  \"email\": \"sam@example.com\",\n  \"phoneNumber\": \"+919000000003\",\n  \"password\": \"SecurePassword123\"\n}"
+            }
+          }
+        },
+        {
+          "name": "POST /auth/signup/admin (Blocked - Expect 403)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/signup/admin",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Blocked Admin\",\n  \"email\": \"blocked-admin@example.com\",\n  \"phoneNumber\": \"+919000000099\",\n  \"password\": \"SecurePassword123\"\n}"
+            }
+          }
+        },
+        {
+          "name": "POST /auth/signup/super_admin (Blocked - Expect 403)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/signup/super_admin",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Blocked Super\",\n  \"email\": \"blocked-super@example.com\",\n  \"phoneNumber\": \"+919000000098\",\n  \"password\": \"SecurePassword123\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "C. Login & Token APIs",
+      "item": [
+        {
+          "name": "POST /auth/login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.success && res.data) {",
+                  "  pm.environment.set('accessToken', res.data.accessToken);",
+                  "  pm.environment.set('refreshToken', res.data.refreshToken);",
+                  "  pm.environment.set('userId', res.data.user.id);",
+                  "  if (res.meta && res.meta.sessionId) pm.environment.set('sessionId', res.meta.sessionId);",
+                  "  if (res.data.user.role === 'SUPER_ADMIN') pm.environment.set('superAdminAccessToken', res.data.accessToken);",
+                  "  if (res.data.user.role === 'ADMIN') pm.environment.set('adminAccessToken', res.data.accessToken);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"ben@example.com\",\n  \"password\": \"SecurePassword123\"\n}"
+            }
+          }
+        },
+        {
+          "name": "POST /auth/refresh (Atomic Rotation)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.success && res.data) {",
+                  "  pm.environment.set('accessToken', res.data.accessToken);",
+                  "  pm.environment.set('refreshToken', res.data.refreshToken);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/refresh",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "POST /auth/logout",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/auth/logout"
+          }
+        },
+        {
+          "name": "POST /auth/logout-all",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/auth/logout-all"
+          }
+        }
+      ]
+    },
+    {
+      "name": "D. Profile, Sessions & Password APIs",
+      "item": [
+        {
+          "name": "GET /auth/me",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/auth/me"
+          }
+        },
+        {
+          "name": "PATCH /auth/me",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "url": "{{baseUrl}}/auth/me",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Ben Buyer Updated\"\n}"
+            }
+          }
+        },
+        {
+          "name": "GET /auth/sessions",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/auth/sessions"
+          }
+        },
+        {
+          "name": "DELETE /auth/sessions/:sessionId",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/auth/sessions/{{sessionId}}"
+          }
+        },
+        {
+          "name": "POST /auth/change-password",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "url": "{{baseUrl}}/auth/change-password",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"SecurePassword123\",\n  \"newPassword\": \"NewSecurePassword456\"\n}"
+            }
+          }
+        },
+        {
+          "name": "POST /auth/forgot-password",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.success && res.data && res.data.resetToken) {",
+                  "  pm.environment.set('resetToken', res.data.resetToken);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/forgot-password",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"ben@example.com\"\n}"
+            }
+          }
+        },
+        {
+          "name": "POST /auth/reset-password",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/reset-password",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{resetToken}}\",\n  \"newPassword\": \"FinalPassword789\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "E. Admin Provisioning & RBAC APIs",
+      "item": [
+        {
+          "name": "POST /auth/admin/bootstrap",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-Bootstrap-Secret", "value": "{{bootstrapSecret}}" }
+            ],
+            "url": "{{baseUrl}}/auth/admin/bootstrap",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Root Super Admin\",\n  \"email\": \"root@example.com\",\n  \"phoneNumber\": \"+919000000004\",\n  \"password\": \"SecurePassword123\"\n}"
+            }
+          }
+        },
+        {
+          "name": "POST /auth/admin/invitations",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.success && res.data && res.data.inviteToken) {",
+                  "  pm.environment.set('inviteToken', res.data.inviteToken);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{superAdminAccessToken}}" }
+            ],
+            "url": "{{baseUrl}}/auth/admin/invitations",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@example.com\",\n  \"role\": \"ADMIN\"\n}"
+            }
+          }
+        },
+        {
+          "name": "POST /auth/admin/invitations/accept",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/admin/invitations/accept",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"inviteToken\": \"{{inviteToken}}\",\n  \"fullName\": \"Ada Admin\",\n  \"phoneNumber\": \"+919000000005\",\n  \"password\": \"SecurePassword123\"\n}"
+            }
+          }
+        },
+        {
+          "name": "GET /auth/admin/users",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminAccessToken}}" }],
+            "url": "{{baseUrl}}/auth/admin/users?page=1&pageSize=25"
+          }
+        },
+        {
+          "name": "PATCH /auth/admin/users/:userId/role (SUPER_ADMIN only)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{superAdminAccessToken}}" }
+            ],
+            "url": "{{baseUrl}}/auth/admin/users/{{userId}}/role",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"SELLER\"\n}"
+            }
+          }
+        },
+        {
+          "name": "PATCH /auth/admin/users/:userId/status",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminAccessToken}}" }
+            ],
+            "url": "{{baseUrl}}/auth/admin/users/{{userId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"accountStatus\": \"SUSPENDED\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "F. Protected Seller & Admin Log APIs",
+      "item": [
+        {
+          "name": "POST /seller/products",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "url": "{{baseUrl}}/seller/products",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"store_id\": \"{{storeId}}\",\n  \"name\": \"Kundan Gold Bangle\"\n}"
+            }
+          }
+        },
+        {
+          "name": "GET /admin/logs",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminAccessToken}}" }],
+            "url": "{{baseUrl}}/admin/logs?page=1&pageSize=25"
+          }
+        },
+        {
+          "name": "GET /admin/logs/security",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminAccessToken}}" }],
+            "url": "{{baseUrl}}/admin/logs/security?page=1&pageSize=25"
+          }
+        },
+        {
+          "name": "GET /admin/logs/audit",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminAccessToken}}" }],
+            "url": "{{baseUrl}}/admin/logs/audit?page=1&pageSize=25"
+          }
+        }
+      ]
+    }
+  ]
+}

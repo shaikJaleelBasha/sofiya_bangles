@@ -10,6 +10,7 @@ import {
 } from '../../logging/index.js';
 import { requireAuth } from '../../middleware/authMiddleware.js';
 import { requireRole, verifyStoreAccess } from '../../middleware/rbacMiddleware.js';
+import { isAdminRole } from '../auth/auth.constants.js';
 
 const createSaleSchema = z.object({
   store_id: z.string().uuid(),
@@ -98,7 +99,7 @@ export class SalesService {
     const action = input.status === 'refunded' ? 'SALE_CANCELLED' : 'SALE_UPDATED';
 
     if (supabase) {
-      if (actorRole !== 'admin') {
+      if (!isAdminRole(actorRole)) {
         const { data: existing, error: readErr } = await supabase
           .from('sales')
           .select('id, store_id')
@@ -170,7 +171,7 @@ export const salesRouter: Router = Router();
 salesRouter.post(
   '/',
   requireAuth,
-  requireRole('admin', 'seller'),
+  requireRole('ADMIN', 'SUPER_ADMIN', 'SELLER'),
   verifyStoreAccess,
   async (req: Request, res: Response) => {
     const body = createSaleSchema.parse(req.body);
@@ -182,7 +183,7 @@ salesRouter.post(
 salesRouter.patch(
   '/:id',
   requireAuth,
-  requireRole('admin', 'seller'),
+  requireRole('ADMIN', 'SUPER_ADMIN', 'SELLER'),
   async (req: Request, res: Response) => {
     const { id } = idParamSchema.parse(req.params);
     const body = updateSaleSchema.parse(req.body);

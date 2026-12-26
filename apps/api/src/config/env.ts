@@ -86,6 +86,28 @@ export const envSchema = z.object({
   SUPABASE_SECRET_KEY: z.string().min(1).optional(),
   DATABASE_URL: z.string().optional(),
 
+  // Opaque Token Authentication & Security
+  ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().min(60).max(86400).default(900),
+  REFRESH_TOKEN_TTL_SECONDS: z.coerce.number().int().min(300).max(2592000).default(604800),
+  PASSWORD_RESET_TOKEN_TTL_SECONDS: z.coerce.number().int().min(300).max(86400).default(1800),
+  ADMIN_INVITE_TOKEN_TTL_SECONDS: z.coerce.number().int().min(300).max(604800).default(86400),
+  AUTH_MAX_FAILED_LOGIN_ATTEMPTS: z.coerce.number().int().min(1).max(50).default(5),
+  AUTH_LOCKOUT_DURATION_SECONDS: z.coerce.number().int().min(60).max(86400).default(900),
+  AUTH_REQUIRE_EMAIL_VERIFICATION: booleanFromEnv.default(false),
+  AUTH_REQUIRE_PHONE_VERIFICATION: booleanFromEnv.default(false),
+  AUTH_USE_COOKIES: booleanFromEnv.default(false),
+  AUTH_COOKIE_SECURE: booleanFromEnv.optional(),
+  AUTH_COOKIE_SAME_SITE: z.enum(['strict', 'lax', 'none']).default('lax'),
+  AUTH_COOKIE_DOMAIN: z.string().optional(),
+  SUPER_ADMIN_BOOTSTRAP_SECRET: z.string().min(16).optional(),
+  AUTH_EXPOSE_RESET_TOKEN_IN_RESPONSE: booleanFromEnv.default(false),
+  AUTH_EXPOSE_MAGIC_LINK_IN_RESPONSE: booleanFromEnv.default(false),
+  TOTP_ISSUER: z.string().min(1).default('Sofiya Bangles'),
+  TOTP_ENCRYPTION_KEY: z.string().min(32).optional(),
+  MFA_CHALLENGE_TTL_SECONDS: z.coerce.number().int().min(60).max(900).default(300),
+  ADMIN_MAGIC_LINK_TTL_SECONDS: z.coerce.number().int().min(300).max(604800).default(86400),
+  ADMIN_ONBOARDING_URL_BASE: z.string().default('http://localhost:3000/admin/onboard'),
+
   // OpenTelemetry
   OTEL_ENABLED: booleanFromEnv.default(true),
   OTEL_EXPORTER_OTLP_ENDPOINT: z.string().optional(),
@@ -110,6 +132,8 @@ export function loadEnvConfig(envSource: NodeJS.ProcessEnv = process.env): AppCo
     SUPABASE_ANON_KEY: resolveSecretValue(envSource, 'SUPABASE_ANON_KEY'),
     SUPABASE_SECRET_KEY: resolveSecretValue(envSource, 'SUPABASE_SECRET_KEY'),
     DATABASE_URL: resolveSecretValue(envSource, 'DATABASE_URL'),
+    SUPER_ADMIN_BOOTSTRAP_SECRET: resolveSecretValue(envSource, 'SUPER_ADMIN_BOOTSTRAP_SECRET'),
+    TOTP_ENCRYPTION_KEY: resolveSecretValue(envSource, 'TOTP_ENCRYPTION_KEY'),
   };
 
   const parsed = envSchema.parse(hydrated);
